@@ -31,6 +31,7 @@ public sealed class WorkspaceImageServerLayerTests
                 "kb_delete_image",
                 "kb_list_images",
                 "kb_load_image",
+                "kb_load_image_preview",
                 "kb_move_image",
                 "kb_save_image"
             ],
@@ -44,11 +45,14 @@ public sealed class WorkspaceImageServerLayerTests
             tools,
             item => item.Attribute!.Name == "kb_load_image");
         Assert.False(loadTool.Attribute!.UseStructuredContent);
+        var previewTool = Assert.Single(tools, item => item.Attribute!.Name == "kb_load_image_preview");
+        Assert.False(previewTool.Attribute!.UseStructuredContent);
+        Assert.Null(previewTool.Attribute.OutputSchemaType);
         Assert.Null(loadTool.Attribute.OutputSchemaType);
 
         Assert.All(
             tools.Where(item =>
-                item.Attribute!.Name != "kb_load_image"),
+                item.Attribute!.Name is not ("kb_load_image" or "kb_load_image_preview")),
             item =>
             {
                 Assert.True(item.Attribute!.UseStructuredContent);
@@ -113,6 +117,89 @@ public sealed class WorkspaceImageServerLayerTests
         Assert.Equal("images/red-circle.png", root.GetProperty("path").GetString());
         Assert.Equal("image/png", root.GetProperty("mimeType").GetString());
         Assert.Equal("abc123", root.GetProperty("sha256").GetString());
+    }
+
+    [Theory]
+    [InlineData(2000, 1000, 1024, 1024, 1024, 512)]
+    [InlineData(1000, 2000, 1024, 1024, 512, 1024)]
+    [InlineData(200, 100, 1024, 1024, 200, 100)]
+    [InlineData(2000, 1000, 300, 100, 200, 100)]
+    public async Task PreviewPreservesAspectRatioAndLimitsWithoutChangingSource(
+        int originalWidth, int originalHeight, int maxWidth, int maxHeight,
+        int expectedWidth, int expectedHeight)
+    {
+        using var bitmap = new SkiaSharp.SKBitmap(originalWidth, originalHeight);
+        bitmap.Erase(SkiaSharp.SKColors.Red);
+        using var image = SkiaSharp.SKImage.FromBitmap(bitmap);
+        using var encoded = image.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
+        var original = encoded.ToArray();
+        var copy = original.ToArray();
+        var service = new RecordingImageService
+        {
+            ImageToLoad = new LoadedImage(
+                new ImageLoadResponse("images/test.png", "image/png", original.LongLength, "sha"),
+                original)
+        };
+        var tools = new WorkspaceImageMcpTools(service, new RecordingImageMoveService());
+        var result = await tools.LoadImagePreviewAsync(
+            "images/test.png", CancellationToken.None, maxWidth, maxHeight);
+        Assert.False(result.IsError is true);
+        Assert.Null(result.StructuredContent);
+        Assert.Equal(2, result.Content.Count);
+        var preview = Assert.IsType<ImageContentBlock>(result.Content[0]);
+        Assert.Equal("image/png", preview.MimeType);
+        var decoded = StbImageSharp.ImageResult.FromMemory(preview.DecodedData.ToArray());
+        Assert.Equal(expectedWidth, decoded.Width);
+        Assert.Equal(expectedHeight, decoded.Height);
+        using var json = JsonDocument.Parse(
+            Assert.IsType<TextContentBlock>(result.Content[1]).Text);
+        var metadata = json.RootElement;
+        Assert.Equal("images/test.png", metadata.GetProperty("path").GetString());
+        Assert.True(metadata.GetProperty("isPreview").GetBoolean());
+        Assert.Equal(originalWidth, metadata.GetProperty("originalWidth").GetInt32());
+        Assert.Equal(originalHeight, metadata.GetProperty("originalHeight").GetInt32());
+        Assert.Equal(expectedWidth, metadata.GetProperty("previewWidth").GetInt32());
+        Assert.Equal(expectedHeight, metadata.GetProperty("previewHeight").GetInt32());
+        Assert.Equal(original.LongLength, metadata.GetProperty("originalBytes").GetInt64());
+        Assert.Equal(preview.DecodedData.Length, metadata.GetProperty("previewBytes").GetInt64());
+        Assert.Equal("image/png", metadata.GetProperty("mimeType").GetString());
+        Assert.Equal(copy, original);
+        Assert.Equal(1, service.LoadCalls);
+    }
+
+    [Theory]
+    [InlineData(0, 1024)]
+    [InlineData(1024, -1)]
+    public async Task PreviewRejectsNonPositiveLimits(int width, int height)
+    {
+        var service = new RecordingImageService();
+        var tools = new WorkspaceImageMcpTools(service, new RecordingImageMoveService());
+        var result = await tools.LoadImagePreviewAsync("images/test.png", CancellationToken.None, width, height);
+        Assert.True(result.IsError is true);
+        Assert.Equal(0, service.LoadCalls);
+    }
+
+    [Fact]
+    public async Task PreviewConvertsGifWithoutChangingSourceOrOriginalLoader()
+    {
+        var gif = Convert.FromBase64String(AnimatedGifBase64);
+        var source = gif.ToArray();
+        var service = new RecordingImageService
+        {
+            ImageToLoad = new LoadedImage(
+                new ImageLoadResponse("images/animated.gif", "image/gif", gif.LongLength, "sha"),
+                gif)
+        };
+        var tools = new WorkspaceImageMcpTools(service, new RecordingImageMoveService());
+        var previewResult = await tools.LoadImagePreviewAsync("images/animated.gif", CancellationToken.None);
+        var originalResult = await tools.LoadImageAsync("images/animated.gif", CancellationToken.None);
+        Assert.False(previewResult.IsError is true);
+        Assert.False(originalResult.IsError is true);
+        Assert.Equal("image/png", Assert.IsType<ImageContentBlock>(previewResult.Content[0]).MimeType);
+        Assert.Equal("image/gif", JsonDocument.Parse(
+            Assert.IsType<TextContentBlock>(originalResult.Content[1]).Text)
+            .RootElement.GetProperty("mimeType").GetString());
+        Assert.Equal(source, gif);
     }
 
     private const string AnimatedGifBase64 =
@@ -267,6 +354,7 @@ public sealed class WorkspaceImageServerLayerTests
         IWorkspaceImageService
     {
         public int SaveCalls { get; private set; }
+        public int LoadCalls { get; private set; }
 
         public LoadedImage? ImageToLoad { get; init; }
 
@@ -287,9 +375,10 @@ public sealed class WorkspaceImageServerLayerTests
         public Task<LoadedImage> LoadAsync(
             string path,
             CancellationToken cancellationToken)
-            => Task.FromResult(
-                ImageToLoad
-                ?? throw new NotSupportedException());
+        {
+            LoadCalls++;
+            return Task.FromResult(ImageToLoad ?? throw new NotSupportedException());
+        }
 
         public Task<ImageDeleteResponse> DeleteAsync(
             string path,
