@@ -72,7 +72,7 @@ After the tunnel runtime reports ready:
 
 1. Add or select the Secure MCP Tunnel in ChatGPT.
 2. Refresh tool discovery.
-3. Confirm that all fifteen LocalVectorSearchMcp tools are visible.
+3. Confirm that all twenty LocalVectorSearchMcp tools are visible.
 4. Call `kb_status`.
 5. Call `kb_search` and `kb_read` against the configured workspace.
 
@@ -92,6 +92,7 @@ kb_outline
 kb_save_image
 kb_list_images
 kb_load_image
+kb_load_image_preview
 kb_delete_image
 kb_move_image
 ```
@@ -140,6 +141,8 @@ Existing files are not overwritten. A collision produces `chapter-10-01-2.png`, 
 
 ### Workspace → ChatGPT
 
+`kb_load_image_preview(path, maxWidth=1024, maxHeight=1024)` is preferred for viewing, editorial analysis, and image comparisons. It returns an in-memory PNG MCP image block, followed by metadata with source and preview dimensions and byte counts, never upscales, and never writes an image file. Use `kb_load_image` for original resolution or original bytes (GIF source still uses first-frame PNG in its image block).
+
 `kb_list_images` recursively lists supported image assets under all of `knowledgeBase.root` with cursor pagination. It is read-only.
 
 `kb_load_image("images/chapter-10-01.png")` revalidates size and signature, computes SHA-256, and returns a standard MCP `ImageContentBlock`, followed by JSON metadata (`path`, `mimeType`, `bytes`, `sha256`) describing the unchanged source file. PNG, JPEG and WebP return the original image bytes. For GIF, the image block contains a static PNG preview of the first frame (`image/png`), because some ChatGPT connector adapters do not expose `image/gif` blocks; the metadata still describes the original GIF (`image/gif`). The tool deliberately does not return `StructuredContent`: this content-first shape avoids ChatGPT connector wrappers collapsing a mixed image+structured result to metadata only. ChatGPT can therefore inspect or analyze an existing workspace image without a custom base64 protocol.
@@ -163,7 +166,7 @@ knowledgeBase:
   allowWrites: false
 ```
 
-Search/read/list operations, including `kb_list_images` and `kb_load_image`, remain available. Markdown mutations plus image save/delete/move are rejected by the application write guard.
+Search/read/list operations, including `kb_list_images`, `kb_load_image`, and `kb_load_image_preview`, remain available. Markdown mutations plus image save/delete/move are rejected by the application write guard.
 
 ## Writable deployment
 
@@ -207,7 +210,7 @@ After setup:
 1. Start the configured LocalVectorSearchMcp stdio command locally and verify it starts cleanly.
 2. Run tunnel doctor and start the tunnel runtime.
 3. Connect ChatGPT and refresh tool discovery.
-4. Confirm exactly fifteen tools.
+4. Confirm the documented production tools including `kb_load_image_preview`.
 5. Call `kb_status`, `kb_search`, and `kb_read`.
 6. Call `kb_list_images`.
 7. Call `kb_load_image` for an existing PNG and confirm ChatGPT receives an image.
