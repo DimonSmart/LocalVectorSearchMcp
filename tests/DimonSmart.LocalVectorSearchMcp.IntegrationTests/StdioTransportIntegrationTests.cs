@@ -1289,7 +1289,7 @@ public sealed class StdioTransportIntegrationTests
         foreach (var tool in tools)
         {
             AssertSchemaRefsResolve(tool.JsonSchema);
-            if (tool.Name is "kb_load_image" or "kb_download_file")
+            if (tool.Name is "kb_load_image" or "kb_load_image_preview" or "kb_download_file")
             {
                 Assert.Null(tool.ProtocolTool.OutputSchema);
                 continue;
