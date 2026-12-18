@@ -27,6 +27,7 @@ public sealed class StdioTransportIntegrationTests
         "kb_list_files",
         "kb_list_images",
         "kb_load_image",
+        "kb_load_image_preview",
         "kb_move",
         "kb_move_image",
         "kb_outline",
