@@ -101,7 +101,7 @@ public sealed class WorkspaceImageMcpTools(
 
     [McpServerTool(Name = "kb_load_image")]
     [Description(
-        "Returns an MCP image content block and a separate text content block containing JSON metadata (path, mimeType, bytes and sha256 of the original file). GIF images produce a PNG preview of the first frame without animation; JSON metadata still describes the original GIF. The complete multimodal result is not represented by a JSON outputSchema.")]
+        "Returns the original image bytes as an MCP image content block when full resolution or original file data is needed, followed by JSON metadata (path, mimeType, bytes, sha256). GIF is an existing compatibility exception: a PNG of its first frame is supplied. For viewing, editorial analysis, and illustration comparisons prefer kb_load_image_preview. No JSON outputSchema.")]
     public async Task<CallToolResult> LoadImageAsync(
         [Description(
             "Root-relative image path, for example chapters/diagram.png.")]
@@ -142,6 +142,56 @@ public sealed class WorkspaceImageMcpTools(
         catch (Exception exception) when (
             exception is WorkspaceImageException
                 or KnowledgeBaseAccessException)
+        {
+            return ToolErrors.FromException(exception);
+        }
+    }
+
+    [McpServerTool(Name = "kb_load_image_preview")]
+    [Description(
+        "Preferred image tool for viewing, editorial analysis, and comparing illustrations. Returns a resized in-memory PNG MCP image content block followed by JSON metadata. Preserves aspect ratio, never upscales, and never modifies or creates image files. Use kb_load_image instead when original resolution or original file bytes are required.")]
+    public async Task<CallToolResult> LoadImagePreviewAsync(
+        [Description("Root-relative image path, for example chapters/diagram.png.")]
+        string path,
+        CancellationToken cancellationToken,
+        [Description("Maximum preview width in pixels (default 1024).")]
+        int maxWidth = 1024,
+        [Description("Maximum preview height in pixels (default 1024).")]
+        int maxHeight = 1024)
+    {
+        if (maxWidth <= 0 || maxHeight <= 0)
+            return Error("maxWidth and maxHeight must be positive.");
+
+        try
+        {
+            var loaded = await images.LoadAsync(path, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            var preview = ImagePreview.Create(loaded.Data, maxWidth, maxHeight);
+            cancellationToken.ThrowIfCancellationRequested();
+            var metadata = JsonSerializer.Serialize(
+                new
+                {
+                    path = loaded.Metadata.Path,
+                    isPreview = true,
+                    originalWidth = preview.OriginalWidth,
+                    originalHeight = preview.OriginalHeight,
+                    previewWidth = preview.PreviewWidth,
+                    previewHeight = preview.PreviewHeight,
+                    originalBytes = loaded.Metadata.Bytes,
+                    previewBytes = preview.Data.LongLength,
+                    mimeType = preview.MimeType
+                });
+            return new CallToolResult
+            {
+                Content =
+                [
+                    ImageContentBlock.FromBytes(preview.Data, preview.MimeType),
+                    new TextContentBlock { Text = metadata }
+                ]
+            };
+        }
+        catch (Exception exception) when (
+            exception is WorkspaceImageException or KnowledgeBaseAccessException)
         {
             return ToolErrors.FromException(exception);
         }
