@@ -196,7 +196,8 @@ The MCP server exposes eighteen tools. MCP reindexing is asynchronous: `kb_reind
 - `kb_download_file` — return any permitted workspace file as a downloadable binary resource.
 - `kb_save_image` — save an image supplied through the OpenAI file parameter (optional `targetPath`).
 - `kb_list_images` — list supported image assets recursively with cursor pagination.
-- `kb_load_image` — return an existing image as a real MCP image content block.
+- `kb_load_image` — return the original image as a real MCP image content block when full resolution or original data is required (GIF first-frame PNG compatibility exception).
+- `kb_load_image_preview` — preferred for illustration viewing, editorial analysis, and comparisons; return a bounded in-memory image preview.
 - `kb_delete_image` — delete one binary image under root without changing Markdown.
 - `kb_move_image` — safely move one binary image anywhere inside root without changing Markdown references.
 
@@ -248,17 +249,19 @@ Examples (all calls use the existing nested `request`):
 
 ## Workspace file download
 
-`kb_download_file(path)` returns the original bytes of one root-relative workspace file as an embedded MCP binary resource, followed by `{path,mimeType,bytes,sha256}` metadata. It works without write permission and supports any regular file up to 25 MiB; unknown extensions use `application/octet-stream`. Absolute/traversal paths, `.git`, internal index files, and symlink/junction/reparse-point paths are rejected. Use `kb_load_image` instead when an image preview or GIF-to-PNG conversion is needed.
+`kb_download_file(path)` returns the original bytes of one root-relative workspace file as an embedded MCP binary resource, followed by `{path,mimeType,bytes,sha256}` metadata. It works without write permission and supports any regular file up to 25 MiB; unknown extensions use `application/octet-stream`. Absolute/traversal paths, `.git`, internal index files, and symlink/junction/reparse-point paths are rejected. Use `kb_load_image_preview` for editorial previews, or `kb_load_image` for original resolution and original bytes (except GIF compatibility conversion).
 
 ## Image assets
 
-All five image tools work with PNG, JPEG, WebP and GIF files **anywhere under `knowledgeBase.root`**. Paths are root-relative; `.git/`, internal SQLite files, traversal and symlink/junction/reparse-point paths are forbidden. `images/` is the recommended default folder, not an API restriction. Images are ordinary assets and are never indexed or embedded.
+All six image tools work with PNG, JPEG, WebP and GIF files **anywhere under `knowledgeBase.root`**. Paths are root-relative; `.git/`, internal SQLite files, traversal and symlink/junction/reparse-point paths are forbidden. `images/` is the recommended default folder, not an API restriction. Images are ordinary assets and are never indexed or embedded.
 
 `kb_save_image(file, fileName?, altText?, targetPath?)` requires `allowWrites=true` and preserves the OpenAI `openai/fileParams` metadata. Upload or select an actual image in the client and pass the resulting file reference. Arbitrary text, raw Base64, and data URIs are not valid `file` values; if a client rejects them before invoking the tool, that client-side validation cannot be normalized by the server. Downloads remain HTTPS-only with SSRF/redirect protection, a 25 MiB streaming limit, MIME/signature checks and SHA-256. Without `targetPath`, saves default to `images/`, using `fileName` or source basename and numeric suffixes for collisions (`cover.png`, `cover-2.png`). Explicit `targetPath` includes the final file name and extension, may create intermediate safe directories, and **never renames or overwrites** an occupied destination (`ALREADY_EXISTS`). Combining `targetPath` and `fileName` is invalid.
 
 The save result includes `path`, `mimeType`, `bytes`, lowercase `sha256`, and `markdown`. The generated Markdown destination is relative to the **workspace root**. For a document in `chapters/`, the caller must recompute and escape the relative destination from that document.
 
 `kb_list_images(cursor?, pageSize?)` lists supported image extensions throughout the root, sorted case-insensitively with ordinal tie-breaking. Cursor pagination defaults to 50 items (range 1–200) and supports the last cursor item being deleted. `kb_load_image(path)` validates signature, extension and size; its MCP result contains an `ImageContentBlock` first and JSON metadata about the original file second, **without** `StructuredContent`. PNG/JPEG/WebP return their original bytes. GIF returns the first frame rendered as a PNG image block (`image/png`) because some ChatGPT connectors do not expose `image/gif` blocks; the text metadata still reports the source GIF's path, MIME type, byte count and SHA-256. The original GIF remains unchanged. The preview is static (no animation).
+
+`kb_load_image_preview(path, maxWidth=1024, maxHeight=1024)` returns an in-memory PNG image block plus JSON metadata (`path`, `isPreview: true`, `originalWidth`, `originalHeight`, `previewWidth`, `previewHeight`, `originalBytes`, `previewBytes`, `mimeType`). It keeps aspect ratio, never upscales, and never modifies or creates image files. This is the preferred tool for viewing, editorial analysis, and comparing illustrations. The original loader remains backward-compatible and is reserved for full-resolution/original-data use.
 
 `kb_move_image` renames or moves **only one binary image**, anywhere under root. Input is `{sourcePath,targetPath,expectedSha256?}`. `expectedSha256` is an optional 64-digit hex optimistic concurrency check; mismatches produce `CONFLICT`. Markdown links must be updated separately with `kb_read` and `kb_patch`. The response is `{previousPath,path,sha256}` and contains no Markdown/index fields.
 
