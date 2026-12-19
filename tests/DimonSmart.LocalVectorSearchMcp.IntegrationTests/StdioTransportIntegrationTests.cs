@@ -322,7 +322,7 @@ public sealed class StdioTransportIntegrationTests
             saveTool.ProtocolTool.Meta?["openai/fileParams"]
                 ?.ToJsonString());
         Assert.True(
-            HasRequiredSchemaProperty(
+            HasOptionalSchemaProperty(
                 saveTool.JsonSchema,
                 "file"));
         Assert.True(
@@ -355,6 +355,9 @@ public sealed class StdioTransportIntegrationTests
             HasOptionalSchemaProperty(
                 saveTool.JsonSchema,
                 "targetPath"));
+
+        Assert.True(HasOptionalSchemaProperty(saveTool.JsonSchema, "contentBase64"));
+        Assert.True(HasOptionalSchemaProperty(saveTool.JsonSchema, "contentType"));
 
         var listTool = Assert.Single(
             tools,

@@ -1,12 +1,13 @@
 namespace DimonSmart.LocalVectorSearchMcp.Core.Workspaces;
 
 public sealed record SaveImageRequest(
-    string DownloadUrl,
+    string? DownloadUrl,
     string? DeclaredMimeType,
     string? SourceFileName,
     string? FileName,
     string? AltText,
-    string? TargetPath = null);
+    string? TargetPath = null,
+    string? ContentBase64 = null);
 
 public sealed record ImageSaveResponse(
     string Path,
