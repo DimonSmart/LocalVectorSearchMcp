@@ -56,6 +56,25 @@ public sealed class WorkspaceImageIntegrationTests
     }
 
     [Fact]
+    public async Task Base64ImageCanBeEmbeddedInPdf()
+    {
+        using var temp = new TemporaryDirectory();
+        var downloader = new FakeDownloader(PngBytes);
+        var service = CreateService(temp.Path, true, downloader, out var config, out var guard);
+        var token = TestContext.Current.CancellationToken;
+        const string pixel = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL6aQAAAABJRU5ErkJggg==";
+        var saved = await service.SaveAsync(new SaveImageRequest(null, "image/png", null,
+            "pixel.png", "Pixel", ContentBase64: pixel), token);
+        await File.WriteAllTextAsync(Path.Combine(temp.Path, "book.md"), saved.Markdown, token);
+        var result = await new PdfBookService(config, guard).CreateAsync(new CreatePdfBookRequest("book.md"), token);
+        Assert.Empty(result.Warnings);
+        using var pdf = new iText.Kernel.Pdf.PdfDocument(new iText.Kernel.Pdf.PdfReader(Path.Combine(temp.Path, result.Path)));
+        var resources = pdf.GetPage(1).GetResources().GetPdfObject();
+        Assert.NotNull(resources.GetAsDictionary(iText.Kernel.Pdf.PdfName.XObject));
+        Assert.Equal(0, downloader.CallCount);
+    }
+
+    [Fact]
     public async Task SaveWithWritesDisabledDoesNotTouchFilesystem()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
