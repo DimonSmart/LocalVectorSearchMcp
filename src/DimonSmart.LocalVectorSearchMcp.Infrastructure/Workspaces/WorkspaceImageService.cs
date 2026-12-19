@@ -23,6 +23,8 @@ public sealed class WorkspaceImageService(
         CancellationToken cancellationToken)
     {
         EnsureWritesEnabled();
+        if ((request.DownloadUrl is null) == (request.ContentBase64 is null))
+            throw new WorkspaceImageException("Supply exactly one image source.");
 
         if (request.TargetPath is not null && request.FileName is not null)
         {
@@ -50,8 +52,10 @@ public sealed class WorkspaceImageService(
             RemoteFileDownloadResult download;
             try
             {
-                download = await downloader.DownloadAsync(
-                    request.DownloadUrl,
+                download = request.ContentBase64 is not null
+                    ? await SaveBase64Async(request.ContentBase64, request.DeclaredMimeType, temporaryPath, cancellationToken)
+                    : await downloader.DownloadAsync(
+                    request.DownloadUrl!,
                     temporaryPath,
                     MaxImageBytes,
                     cancellationToken);
@@ -111,6 +115,46 @@ public sealed class WorkspaceImageService(
                 KnowledgeBasePathGuard.TryRemoveEmptyDirectory(directory);
             }
         }
+    }
+
+    private static async Task<RemoteFileDownloadResult> SaveBase64Async(
+        string content, string? mimeType, string destination, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        string? uriMime = null;
+        if (content.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
+        {
+            var comma = content.IndexOf(',');
+            if (comma < 0 || !content[..comma].EndsWith(";base64", StringComparison.OrdinalIgnoreCase))
+                throw new WorkspaceImageException("Invalid Base64 data URI.");
+            uriMime = content[5..(comma - 7)];
+            content = content[(comma + 1)..];
+        }
+
+        // Bound allocation before decoding, including inputs with whitespace.
+        if (content.Length > ((MaxImageBytes + 2) / 3) * 4)
+            throw new WorkspaceImageException("Image exceeds the 25 MiB limit.");
+        byte[] bytes;
+        try { bytes = Convert.FromBase64String(content); }
+        catch (FormatException) { throw new WorkspaceImageException("Invalid Base64 image content."); }
+        if (bytes.LongLength > MaxImageBytes)
+            throw new WorkspaceImageException("Image exceeds the 25 MiB limit.");
+
+        var format = WorkspaceImageFormats.Detect(bytes)
+            ?? throw new WorkspaceImageException("The supplied file is not a supported image.", "UNSUPPORTED_FORMAT");
+        foreach (var declared in new[] { mimeType, uriMime })
+        {
+            if (declared is null) continue;
+            var normalized = declared.Trim().ToLowerInvariant();
+            if (normalized == "image/jpg") normalized = "image/jpeg";
+            if (normalized != format.MimeType)
+                throw new WorkspaceImageException("Declared MIME type does not match the detected image.");
+        }
+
+        await File.WriteAllBytesAsync(destination, bytes, cancellationToken);
+        return new RemoteFileDownloadResult(bytes.LongLength,
+            Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant(),
+            bytes[..Math.Min(bytes.Length, 16)], format.MimeType);
     }
 
     public Task<ImageListResponse> ListAsync(

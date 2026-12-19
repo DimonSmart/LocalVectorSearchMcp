@@ -19,6 +19,61 @@ public sealed class WorkspaceImageIntegrationTests
         0x00, 0x01, 0x02, 0x03
     ];
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Base64SavePreservesBytes(bool dataUri)
+    {
+        using var temp = new TemporaryDirectory();
+        var downloader = new FakeDownloader(PngBytes);
+        var service = CreateService(temp.Path, true, downloader, out _, out _);
+        var content = Convert.ToBase64String(PngBytes);
+        if (dataUri) content = "data:image/png;base64," + content;
+        var token = TestContext.Current.CancellationToken;
+        var saved = await service.SaveAsync(new SaveImageRequest(null, "image/png", null,
+            "cover.png", "Cover", ContentBase64: content), token);
+        Assert.Equal(PngBytes, await File.ReadAllBytesAsync(Path.Combine(temp.Path, saved.Path), token));
+        Assert.Equal(Convert.ToHexString(SHA256.HashData(PngBytes)).ToLowerInvariant(), saved.Sha256);
+        Assert.Equal("image/png", saved.MimeType);
+        Assert.Equal(0, downloader.CallCount);
+    }
+
+    [Theory]
+    [InlineData("bad!", "image/png")]
+    [InlineData("aGVsbG8=", "image/png")]
+    [InlineData("iVBORw0KGgo=", "image/jpeg")]
+    [InlineData("data:image/gif;base64,iVBORw0KGgo=", "image/png")]
+    public async Task InvalidBase64DoesNotSave(string content, string mime)
+    {
+        using var temp = new TemporaryDirectory();
+        var downloader = new FakeDownloader(PngBytes);
+        var service = CreateService(temp.Path, true, downloader, out _, out _);
+        await Assert.ThrowsAsync<WorkspaceImageException>(() => service.SaveAsync(
+            new SaveImageRequest(null, mime, null, "cover.png", null, ContentBase64: content),
+            TestContext.Current.CancellationToken));
+        Assert.Empty(Directory.GetFiles(temp.Path, "*", SearchOption.AllDirectories));
+        Assert.Equal(0, downloader.CallCount);
+    }
+
+    [Fact]
+    public async Task Base64ImageCanBeEmbeddedInPdf()
+    {
+        using var temp = new TemporaryDirectory();
+        var downloader = new FakeDownloader(PngBytes);
+        var service = CreateService(temp.Path, true, downloader, out var config, out var guard);
+        var token = TestContext.Current.CancellationToken;
+        const string pixel = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL6aQAAAABJRU5ErkJggg==";
+        var saved = await service.SaveAsync(new SaveImageRequest(null, "image/png", null,
+            "pixel.png", "Pixel", ContentBase64: pixel), token);
+        await File.WriteAllTextAsync(Path.Combine(temp.Path, "book.md"), saved.Markdown, token);
+        var result = await new PdfBookService(config, guard).CreateAsync(new CreatePdfBookRequest("book.md"), token);
+        Assert.Empty(result.Warnings);
+        using var pdf = new iText.Kernel.Pdf.PdfDocument(new iText.Kernel.Pdf.PdfReader(Path.Combine(temp.Path, result.Path)));
+        var resources = pdf.GetPage(1).GetResources().GetPdfObject();
+        Assert.NotNull(resources.GetAsDictionary(iText.Kernel.Pdf.PdfName.XObject));
+        Assert.Equal(0, downloader.CallCount);
+    }
+
     [Fact]
     public async Task SaveWithWritesDisabledDoesNotTouchFilesystem()
     {

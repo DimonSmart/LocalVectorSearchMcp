@@ -18,15 +18,15 @@ public sealed class WorkspaceImageMcpTools(
         OutputSchemaType = typeof(ImageSaveResponse))]
     [McpMeta("openai/fileParams", JsonValue = """["file"]""")]
     [Description(
-        "Saves a PNG, JPEG, WebP, or GIF supplied through the client-supported OpenAI file-parameter mechanism inside knowledgeBase.root (by default images/). " +
-        "Upload or select the image in the client and pass its resulting file reference; arbitrary text, raw Base64, and data URIs are not supported. " +
+        "Saves a PNG, JPEG, WebP, or GIF supplied through the client-supported OpenAI file-parameter mechanism or raw Base64 inside knowledgeBase.root (by default images/). " +
+        "Supply exactly one of file or contentBase64 (raw Base64 or data URI). " +
         "Requires knowledgeBase.allowWrites=true and never overwrites an existing image.")]
     public async Task<CallToolResult> SaveImageAsync(
         [Description(
             "Actual image file reference supplied through the client's OpenAI file-parameter mechanism. " +
             "Do not provide arbitrary text, raw Base64, or a data URI.")]
-        OpenAiFileParameter file,
-        CancellationToken cancellationToken,
+        OpenAiFileParameter? file = null,
+        CancellationToken cancellationToken = default,
         [Description(
             "Optional explicit portable basename for the saved image. Directories are not allowed.")]
         string? fileName = null,
@@ -34,15 +34,23 @@ public sealed class WorkspaceImageMcpTools(
             "Optional alt text used to build the returned Markdown image reference.")]
         string? altText = null,
         [Description("Optional exact root-relative destination including the image file name. Cannot be combined with fileName.")]
-        string? targetPath = null)
+        string? targetPath = null,
+        [Description("Image bytes as raw Base64 or a Base64 data URI; mutually exclusive with file.")]
+        string? contentBase64 = null,
+        [Description("Optional image MIME type for contentBase64.")]
+        string? contentType = null)
     {
-        if (string.IsNullOrWhiteSpace(file.DownloadUrl))
+        if ((file is null) == (contentBase64 is null))
+            return Error("Supply exactly one of file or contentBase64.");
+        if (file is not null && contentType is not null)
+            return Error("contentType is only supported with contentBase64.");
+        if (file is not null && string.IsNullOrWhiteSpace(file.DownloadUrl))
         {
             return Error(
                 "The file parameter does not contain download_url.");
         }
 
-        if (string.IsNullOrWhiteSpace(file.FileId))
+        if (file is not null && string.IsNullOrWhiteSpace(file.FileId))
         {
             return Error(
                 "The file parameter does not contain file_id.");
@@ -52,12 +60,13 @@ public sealed class WorkspaceImageMcpTools(
         {
             var response = await images.SaveAsync(
                 new SaveImageRequest(
-                    file.DownloadUrl,
-                    file.MimeType,
-                    file.FileName,
+                    file?.DownloadUrl,
+                    file?.MimeType ?? contentType,
+                    file?.FileName,
                     fileName,
                     altText,
-                    targetPath),
+                    targetPath,
+                    contentBase64),
                 cancellationToken);
             return Structured(response);
         }
