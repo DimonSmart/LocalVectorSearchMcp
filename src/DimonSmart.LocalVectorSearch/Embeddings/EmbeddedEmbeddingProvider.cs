@@ -111,11 +111,11 @@ public sealed class EmbeddedEmbeddingProvider : IEmbeddingProvider, IDisposable
         var ids = new DenseTensor<long>([texts.Length, width]);
         var mask = new DenseTensor<long>([texts.Length, width]);
         for (var row = 0; row < texts.Length; row++)
-        for (var col = 0; col < width; col++)
-        {
-            ids[row, col] = col < tokens[row].Length ? tokens[row][col] : 1;
-            mask[row, col] = col < tokens[row].Length ? 1 : 0;
-        }
+            for (var col = 0; col < width; col++)
+            {
+                ids[row, col] = col < tokens[row].Length ? tokens[row][col] : 1;
+                mask[row, col] = col < tokens[row].Length ? 1 : 0;
+            }
         var inputs = new List<NamedOnnxValue>
         {
             NamedOnnxValue.CreateFromTensor("input_ids", ids),
@@ -132,8 +132,8 @@ public sealed class EmbeddedEmbeddingProvider : IEmbeddingProvider, IDisposable
         {
             var vector = new float[Profile.Dimensions];
             for (var col = 0; col < tokens[row].Length; col++)
-            for (var dim = 0; dim < vector.Length; dim++)
-                vector[dim] += hidden[row, col, dim];
+                for (var dim = 0; dim < vector.Length; dim++)
+                    vector[dim] += hidden[row, col, dim];
             // Unit-normalizing the sum is equivalent to normalizing the masked mean.
             var norm = Math.Sqrt(vector.Sum(value => (double)value * value));
             if (!double.IsFinite(norm) || norm <= 0)
