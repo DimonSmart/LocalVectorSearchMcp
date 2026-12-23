@@ -6,6 +6,14 @@ using DimonSmart.LocalVectorSearchMcp.Core.Search;
 var directory = Directory.CreateTempSubdirectory("vector-package-smoke-");
 try
 {
+    using (var sqlite = new Microsoft.Data.Sqlite.SqliteConnection("Data Source=:memory:"))
+    {
+        sqlite.Open();
+        using var versionCommand = sqlite.CreateCommand();
+        versionCommand.CommandText = "select sqlite_version()";
+        var sqliteVersion = Version.Parse((string)versionCommand.ExecuteScalar()!);
+        Check(sqliteVersion >= new Version(3, 50, 2), $"patched SQLite runtime ({sqliteVersion})");
+    }
     var a = Directory.CreateDirectory(Path.Combine(directory.FullName, "a")).FullName;
     var b = Directory.CreateDirectory(Path.Combine(directory.FullName, "b")).FullName;
     var longText = string.Join(" ", Enumerable.Repeat("copper", 50)) + " finalmarker.";
