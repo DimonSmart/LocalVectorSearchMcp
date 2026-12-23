@@ -5,7 +5,7 @@ This guide installs LocalVectorSearchMcp, connects it to Claude Code or Codex, b
 ## Prerequisites
 
 - .NET 10 SDK for installation, .NET 10 runtime to execute an already installed tool, or a self-contained binary.
-- [Ollama](https://ollama.com/) or another OpenAI-compatible embedding endpoint only for semantic/hybrid search.
+- Optional: [Ollama](https://ollama.com/) or another OpenAI-compatible embedding endpoint. For v0.1.7+, the built-in CPU E5 model is an alternative; lexical-only needs neither.
 - Claude Code, Codex, or both.
 - A project containing Markdown documentation.
 
@@ -31,22 +31,31 @@ Confirm that the command is available:
 local-vector-search-mcp --status
 ```
 
-Running `--status` outside the intended project is harmless, but the reported paths will be based on that current directory.
+Running `--status` outside the intended project is harmless, but the reported index state will be based on that current directory.
 
-## 2. Choose lexical-only or hybrid search
+## 2. Choose your search engine
 
-For an entirely local FTS5-only index (no Ollama or HTTP calls):
+For semantic and hybrid search without Ollama (v0.1.7+):
+
+```bash
+local-vector-search-mcp --embedding-provider embedded --reindex
+```
+
+The first embedding operation downloads a pinned multilingual E5-small
+model (about 123 MB total). Afterwards it works offline. See
+[embedded model configuration](configuration.md#embedded-semantic-search-without-ollama)
+for pre-downloading, a shared cache, or disabling downloads entirely.
+
+
+Alternatively, for an entirely local FTS5-only index (no Ollama or HTTP calls):
 
 ```bash
 local-vector-search-mcp --embedding-provider none --search-mode lexical --reindex
 ```
 
-Use the same `--embedding-provider none --search-mode lexical` arguments when
-registering the MCP process in step 3.
+Choose one provider for a fresh index, and use the same arguments in step 3. Changing providers requires a compatible existing index or an explicit forced rebuild.
 
-For hybrid or semantic retrieval, prepare Ollama instead:
-
-
+To use Ollama (the default provider) instead:
 
 ```bash
 ollama pull bge-m3:latest
@@ -55,11 +64,11 @@ ollama serve
 
 Skip `ollama serve` when Ollama is already running as a service or desktop application.
 
-The embedding endpoint must be reachable when a vector-enabled index is built. It is not needed in lexical-only mode.
+For the OpenAI-compatible option, the endpoint must be reachable during vector indexing or semantic search. It is not needed for embedded E5 or lexical-only mode.
 
 ## 3. Connect an MCP client
 
-Run the registration command from the project root.
+Run the registration command from the project root. The examples below use embedded E5. For lexical-only, replace `--embedding-provider embedded` with `--embedding-provider none --search-mode lexical`. For Ollama, omit the provider switch.
 
 ### Claude Code
 
@@ -67,14 +76,14 @@ Run the registration command from the project root.
 claude mcp add local-vector-search \
   --scope local \
   --transport stdio \
-  -- local-vector-search-mcp
+  -- local-vector-search-mcp --project-root "$PWD" --embedding-provider embedded
 ```
 
 ### Codex
 
 ```bash
 codex mcp add local-vector-search \
-  -- local-vector-search-mcp
+  -- local-vector-search-mcp --project-root "$PWD" --embedding-provider embedded
 ```
 
 Detailed client-specific setup:
@@ -98,10 +107,10 @@ Then search for the project's main architectural decisions.
 You can also build the index synchronously from the project root:
 
 ```bash
-local-vector-search-mcp --reindex
+local-vector-search-mcp --embedding-provider embedded --reindex
 ```
 
-The generated database is stored at:
+Use the same provider arguments as the registered server. The generated database is stored at:
 
 ```text
 <project-root>/.local-vector-search-mcp/index.db
@@ -140,7 +149,7 @@ claude mcp add local-vector-search \
   --scope local \
   --transport stdio \
   -- local-vector-search-mcp \
-    --root docs
+    --root docs --embedding-provider embedded
 ```
 
 ### Codex
@@ -148,10 +157,30 @@ claude mcp add local-vector-search \
 ```bash
 codex mcp add local-vector-search \
   -- local-vector-search-mcp \
-    --root docs
+    --root docs --embedding-provider embedded
 ```
 
 See [Configuration](configuration.md) for embedding, include/exclude, storage, chunking, and search options, and [IDD integration](integrations/intent-driven-development.md) for an explicit project-root, .NET local tool, and `dnx`.
+
+## Run without a global installation
+
+Use `dnx` from the .NET 10 SDK with a pinned published version (replace
+`<version>` with the desired version from NuGet.org):
+
+```bash
+dnx DimonSmart.LocalVectorSearchMcp@<version> --yes -- \
+  --project-root "$PWD" --embedding-provider none --search-mode lexical --status
+
+codex mcp add local-vector-search -- dnx DimonSmart.LocalVectorSearchMcp@<version> --yes -- \
+  --project-root "$PWD" --embedding-provider none --search-mode lexical --watch-files
+
+claude mcp add --transport stdio local-vector-search -- dnx DimonSmart.LocalVectorSearchMcp@<version> --yes -- \
+  --project-root "$PWD" --embedding-provider none --search-mode lexical --watch-files
+```
+
+The same flags work with `embedded` on v0.1.7+ (omit the lexical search
+override for hybrid search). See [ChatGPT via Secure MCP Tunnel](clients/chatgpt-secure-tunnel.md)
+for connecting a local server to ChatGPT.
 
 ## Next steps
 

@@ -27,7 +27,10 @@ CLI values override YAML values.
 --project-root <absolute-existing-directory>
 --root <path>
 --storage-path <path>
---embedding-provider <openai-compatible|none>
+--embedding-provider <openai-compatible|embedded|none>
+--model-directory <path>
+--allow-model-download | --no-model-download
+--prepare-model
 --search-mode <lexical|semantic|hybrid>
 --watch-files | --no-watch-files
 --embedding-endpoint <url>
@@ -139,6 +142,9 @@ storage:
 
 embedding:
   provider: openai-compatible
+  # Only for embedded mode:
+  allowModelDownload: true
+  modelDirectory: null
   endpoint: http://localhost:11434/v1
   apiKey: ollama
   model: bge-m3:latest
@@ -209,7 +215,7 @@ The storage path is selected in this order:
 2. YAML `storage.path`.
 3. `<project-root>/.local-vector-search-mcp/index.db`.
 
-By default (`paths.relativeTo: project`), relative `knowledgeBase.root` and
+By default (`paths.relativeTo: project`), relative `knowledgeBase.root`, `embedding.modelDirectory` and
 `storage.path` are resolved against the selected project root. To opt in to
 resolving paths from the **YAML file's directory**, set:
 
@@ -218,10 +224,10 @@ paths:
   relativeTo: config
 ```
 
-This applies to relative YAML knowledge-base and storage paths, including the
+This applies to relative YAML knowledge-base, storage and embedded model directory paths, including the
 built-in relative storage default when no YAML storage path is specified.
 When `knowledgeBase.root` is omitted, the fallback remains the project root.
-Absolute YAML paths are unchanged. CLI `--root` and `--storage-path`
+Absolute YAML paths are unchanged. CLI `--root`, `--storage-path` and `--model-directory`
 overrides still resolve relative to the project root, even in config mode.
 Only `project` and `config` are supported.
 
@@ -263,11 +269,62 @@ knowledgeBase:
   watchFiles: true
 ```
 
-`allowWrites` enables `kb_patch`, `kb_create`, `kb_move`, `kb_delete`, `kb_save_image`, `kb_delete_image`, and `kb_move_image`. Mutation paths must be relative `.md` paths under the configured root; existing destinations and paths through symbolic links, junctions, or reparse points are rejected. All five image tools share safe root-relative paths within knowledgeBase.root (excluding .git, SQLite index files, symlinks and reparse points); save defaults to images/ but optional targetPath selects any safe in-root destination. Binary move/delete do not inspect or edit Markdown links.
+`allowWrites` enables `kb_patch`, `kb_create`, `kb_move`, `kb_delete`, `kb_save_image`, `kb_delete_image`, `kb_move_image`, `kb_edit_table`, and `kb_create_pdf_book`. Mutation paths must be relative `.md` paths under the configured root; existing destinations and paths through symbolic links, junctions, or reparse points are rejected. All six image tools share safe root-relative paths within knowledgeBase.root (excluding .git, SQLite index files, symlinks and reparse points); save defaults to images/ but optional targetPath selects any safe in-root destination. Binary move/delete do not inspect or edit Markdown links.
 
 `watchFiles` observes external Markdown create, edit, rename, and delete events and reconciles affected index entries after a short debounce. It does not require `allowWrites`, because the watcher reads changes made by other applications rather than creating them.
 
 Search requests can independently narrow already indexed documents with optional `includeGlobs` and `excludeGlobs`. These filters do not change the configured source set.
+
+## Embedded semantic search without Ollama
+
+Starting with v0.1.7, `embedding.provider: embedded` uses a fixed multilingual
+E5-small ONNX model (384 dimensions) on CPU. There is no requirement for
+Python, a GPU, or an external inference service.
+
+```bash
+local-vector-search-mcp --embedding-provider embedded --prepare-model
+local-vector-search-mcp --embedding-provider embedded --reindex
+```
+
+Preparation is optional: the first actual embedding operation downloads
+the model and tokenizer automatically if they are missing (about 123 MB).
+Files are pinned to a specific revision and verified for size and SHA-256;
+they are shared between projects in the current user's local application data
+directory under `DimonSmart/LocalVectorSearch/models/<revision>`. Progress is
+reported on stderr; subsequent runs can use the verified model offline.
+Configuration, source reads, status and lexical-only searches do not trigger
+model downloads.
+
+To prohibit downloading and use a local, possibly read-only directory, take
+`model_quantized.onnx` from the `onnx/` folder and
+`sentencepiece.bpe.model` from the root of
+[Xenova's pinned E5-small export](https://huggingface.co/Xenova/multilingual-e5-small/tree/761b726dd34fb83930e26aab4e9ac3899aa1fa78)
+and place both files directly in the model directory.
+
+```yaml
+embedding:
+  provider: embedded
+  allowModelDownload: false
+  modelDirectory: D:/Models/e5
+```
+
+Or use the equivalent CLI arguments:
+
+```bash
+local-vector-search-mcp --embedding-provider embedded \
+  --model-directory /models/e5 --no-model-download --reindex
+```
+
+If either file is missing or invalid, an embedding-provider error is returned
+rather than contacting the network. The model directory is not written to in
+this mode. External endpoint, API key, model name and dimensions are ignored
+for embedded mode. For host-defined model acquisition, see the
+[.NET library guide](library.md#local-embeddings-without-ollama).
+
+E5 accepts up to 512 tokens, including prefixes; choose smaller
+`chunking.maxChunkBytes` (for example 1600) for long passages if appropriate.
+Changing the model identity or chunking requires an explicit forced rebuild
+of the derived index. Markdown is not migrated.
 
 ## Embedding endpoints
 
@@ -304,7 +361,7 @@ A `hybrid` request falls back to FTS5 with an explicit warning and reports
 the effective result mode as `lexical`. An explicit `semantic` request fails
 with a controlled error because embeddings are disabled.
 
-If the embedding endpoint is temporarily unavailable, `hybrid` automatically falls back to lexical FTS5 results and returns a warning that semantic search is unavailable. Explicit `semantic` mode does not silently fall back; it returns a controlled tool error. `kb_reindex` starts the background operation; if embeddings cannot be produced, the operation stops cleanly and its warning is exposed in `kb_status.indexing.last.result`, while already indexed content remains available for lexical search.
+If the embedding provider is temporarily unavailable, `hybrid` automatically falls back to lexical FTS5 results and returns a warning that semantic search is unavailable. Explicit `semantic` mode does not silently fall back; it returns a controlled tool error. `kb_reindex` starts the background operation; if embeddings cannot be produced, the operation stops cleanly and its warning is exposed in `kb_status.indexing.last.result`, while already indexed content remains available for lexical search.
 
 ## When a forced rebuild is required
 

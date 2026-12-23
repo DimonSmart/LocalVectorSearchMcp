@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="254" viewBox="0 0 1000 254" role="img" aria-labelledby="title description">
+  <title id="title">Local Vector Search MCP workflow</title>
+  <desc id="description">Markdown files remain the source of truth. A local search engine indexes the files into SQLite and returns relevant sections to your AI agent, which can edit the source with explicit permission.</desc>
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#101c2e"/><stop offset="1" stop-color="#182e40"/>
+    </linearGradient>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" fill="none" stroke="#8be7c1" stroke-width="1.5"/></marker>
+  </defs>
+  <rect x="1" y="1" width="998" height="252" rx="18" fill="url(#background)" stroke="#385263"/>
+  <g font-family="system-ui, -apple-system, Segoe UI, sans-serif">
+    <text x="34" y="38" fill="#8be7c1" font-size="12" font-weight="700" letter-spacing="2">LOCAL KNOWLEDGE WORKFLOW</text>
+    <path d="M64 74h25l11 11v37H64z M89 74v11h11 M72 95h19 M72 103h19 M72 111h13" fill="none" stroke="#8be7c1" stroke-width="2" stroke-linejoin="round"/>
+    <text x="34" y="151" fill="#fff" font-size="22" font-weight="700">Markdown</text>
+    <text x="34" y="174" fill="#c6d9e3" font-size="14">Specs · ADRs · guides</text>
+    <text x="34" y="195" fill="#8be7c1" font-size="13">Your source of truth</text>
+    <path d="M252 124h83" stroke="#8be7c1" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="354" y="58" width="300" height="149" rx="13" fill="#223b4a" stroke="#598576"/>
+    <circle cx="382" cy="87" r="11" stroke="#8be7c1" fill="none" stroke-width="2"/><path d="M390 95l9 9" stroke="#8be7c1" stroke-width="2" stroke-linecap="round"/>
+    <text x="407" y="92" fill="#fff" font-size="18" font-weight="700">Local Vector Search</text>
+    <text x="374" y="121" fill="#c6d9e3" font-size="13">Keyword · semantic · hybrid</text>
+    <rect x="374" y="136" width="260" height="49" rx="8" fill="#132a36"/>
+    <text x="387" y="156" fill="#8be7c1" font-size="12" font-weight="600">SQLite index</text>
+    <text x="387" y="174" fill="#d2e3e9" font-size="12">FTS5 + optional vectors</text>
+    <path d="M674 124h82" stroke="#8be7c1" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="780" y="74" width="42" height="32" rx="5" stroke="#8be7c1" fill="none" stroke-width="2"/>
+    <path d="M787 84l6 6-6 6 M799 96h12" fill="none" stroke="#8be7c1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="780" y="151" fill="#fff" font-size="22" font-weight="700">AI agent</text>
+    <text x="780" y="174" fill="#c6d9e3" font-size="14">MCP or .NET API</text>
+    <text x="780" y="195" fill="#8be7c1" font-size="13">Focused context</text>
+    <path d="M808 219H155" stroke="#7099a0" stroke-dasharray="5 6" stroke-width="1.4" marker-end="url(#arrow)"/>
+    <rect x="376" y="211" width="256" height="31" rx="5" fill="#192e3d"/>
+    <text x="504" y="231" text-anchor="middle" fill="#c6d9e3" font-size="12">Guarded source edits · opt-in writes</text>
+  </g>
+</svg>
