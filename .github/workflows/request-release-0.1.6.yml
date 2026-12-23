@@ -1,0 +1,41 @@
+name: Request release v0.1.6
+
+# One-time release request. The normal workflow remains tag-based.
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/request-release-0.1.6.yml"
+
+permissions: {}
+
+jobs:
+  tag-and-dispatch:
+    if: github.repository == 'DimonSmart/LocalVectorSearchMcp'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: v0.1.6
+    steps:
+      - name: Create the version tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "::error::Release tag already exists; refusing to move it."
+            exit 1
+          fi
+          gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
+            -f "ref=refs/tags/$RELEASE_TAG" -f "sha=$GITHUB_SHA" >/dev/null
+          tagged="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG" --jq .object.sha)"
+          test "$tagged" = "$GITHUB_SHA"
+      - name: Dispatch the existing tag release workflow
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Push events caused by the repository token do not start workflows.
+          gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref "$RELEASE_TAG"
