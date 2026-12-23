@@ -41,7 +41,7 @@ public sealed class SqliteIndexManifestService(
         {
             // Recreate the derived database without loading sqlite-vec. DROP TABLE on a
             // legacy vec0 virtual table requires the native module to be present.
-            SqliteConnection.ClearAllPools();
+            factory.ClearPool();
             File.Delete(config.Storage.Path);
             File.Delete(config.Storage.Path + "-wal");
             File.Delete(config.Storage.Path + "-shm");

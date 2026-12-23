@@ -1,6 +1,12 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
+    <PackageId>DimonSmart.LocalVectorSearch.Core</PackageId>
+    <Version>0.1.0</Version>
+    <Authors>DimonSmart</Authors>
+    <Description>Markdown search contracts, structural parsing models and ranking.</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/DimonSmart/LocalVectorSearchMcp</RepositoryUrl>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>

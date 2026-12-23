@@ -1,3 +1,4 @@
+using DimonSmart.LocalVectorSearch;
 using DimonSmart.LocalVectorSearchMcp.Core.Configuration;
 using DimonSmart.LocalVectorSearchMcp.Core.Embeddings;
 using DimonSmart.LocalVectorSearchMcp.Core.Exceptions;
@@ -16,6 +17,14 @@ public sealed class KnowledgeSearchService(
     IChunkSearchDocumentReader chunkReader) : IKnowledgeSearchService
 {
     public async Task<SearchResponse> SearchAsync(
+        SearchRequest request,
+        CancellationToken cancellationToken)
+    {
+        var retrieved = await RetrieveAsync(request, cancellationToken);
+        return new SearchResponse(retrieved.Results.Select(hit => hit.Match).ToList(), retrieved.Warning);
+    }
+
+    public async Task<RetrievalResponse> RetrieveAsync(
         SearchRequest request,
         CancellationToken cancellationToken)
     {
@@ -117,7 +126,7 @@ public sealed class KnowledgeSearchService(
                 new SemanticPointer(chunk.Pointer),
                 chunk.ElementSelfHash,
                 chunk.ElementSubtreeHash).ToString();
-            return new SearchResultItem(
+            return new RetrievedChunk(new SearchResultItem(
                 chunk.Path,
                 anchor,
                 $"{chunk.Path}::{anchor}",
@@ -126,10 +135,10 @@ public sealed class KnowledgeSearchService(
                 chunk.HeadingPath,
                 snippets.GetValueOrDefault(chunk.ChunkId) ?? MakeSnippet(chunk.Text),
                 new ReadHint(chunk.Path, anchor, 20, 12000),
-                chunk.IndexedSourceHash);
+                chunk.IndexedSourceHash), chunk.Text);
         }).ToList();
 
-        return new SearchResponse(results, warning);
+        return new RetrievalResponse(results, warning);
     }
 
     private static string MakeSnippet(string text)

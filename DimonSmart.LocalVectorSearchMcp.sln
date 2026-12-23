@@ -17,6 +17,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DimonSmart.LocalVectorSearc
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DimonSmart.LocalVectorSearchMcp.IntegrationTests", "tests\DimonSmart.LocalVectorSearchMcp.IntegrationTests\DimonSmart.LocalVectorSearchMcp.IntegrationTests.csproj", "{EDA64DCD-3618-416A-8EBF-D4ABCDD1A934}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DimonSmart.LocalVectorSearch", "src\DimonSmart.LocalVectorSearch\DimonSmart.LocalVectorSearch.csproj", "{B0FFDE3C-0420-4128-8396-BFD62D5C09EB}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -87,6 +89,18 @@ Global
 		{EDA64DCD-3618-416A-8EBF-D4ABCDD1A934}.Release|x64.Build.0 = Release|Any CPU
 		{EDA64DCD-3618-416A-8EBF-D4ABCDD1A934}.Release|x86.ActiveCfg = Release|Any CPU
 		{EDA64DCD-3618-416A-8EBF-D4ABCDD1A934}.Release|x86.Build.0 = Release|Any CPU
+		{B0FFDE3C-0420-4128-8396-BFD62D5C09EB}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B0FFDE3C-0420-4128-8396-BFD62D5C09EB}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B0FFDE3C-0420-4128-8396-BFD62D5C09EB}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{B0FFDE3C-0420-4128-8396-BFD62D5C09EB}.Debug|x64.Build.0 = Debug|Any CPU
+		{B0FFDE3C-0420-4128-8396-BFD62D5C09EB}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{B0FFDE3C-0420-4128-8396-BFD62D5C09EB}.Debug|x86.Build.0 = Debug|Any CPU
+		{B0FFDE3C-0420-4128-8396-BFD62D5C09EB}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B0FFDE3C-0420-4128-8396-BFD62D5C09EB}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B0FFDE3C-0420-4128-8396-BFD62D5C09EB}.Release|x64.ActiveCfg = Release|Any CPU
+		{B0FFDE3C-0420-4128-8396-BFD62D5C09EB}.Release|x64.Build.0 = Release|Any CPU
+		{B0FFDE3C-0420-4128-8396-BFD62D5C09EB}.Release|x86.ActiveCfg = Release|Any CPU
+		{B0FFDE3C-0420-4128-8396-BFD62D5C09EB}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -97,5 +111,6 @@ Global
 		{EDAA7403-A5CF-4A7D-90AD-5E8AB2AE06A8} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{A2931591-5138-46EA-839E-D9665F5D45A1} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{EDA64DCD-3618-416A-8EBF-D4ABCDD1A934} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+		{B0FFDE3C-0420-4128-8396-BFD62D5C09EB} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 	EndGlobalSection
 EndGlobal

@@ -46,6 +46,10 @@ not indexed
 
 Claude Code and Codex can launch the stdio server directly. ChatGPT can use the same MCP surface through OpenAI Secure MCP Tunnel, where the external `tunnel-client` bridges ChatGPT to the local stdio process.
 
+## Use as a .NET library
+
+For embedding search in your own .NET application without an MCP process, see [the library guide](docs/library.md).
+
 ## Quick start: offline lexical search
 
 Install the .NET tool (requires .NET 10):

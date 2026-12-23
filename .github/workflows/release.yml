@@ -168,7 +168,7 @@ jobs:
           if-no-files-found: error
 
   pack-nuget:
-    name: Pack and publish .NET tool
+    name: Pack and publish .NET tool and search library
     needs:
       - build-test
       - publish-binaries
@@ -191,6 +191,19 @@ jobs:
         uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x
+
+      - name: Pack and verify search library
+        shell: pwsh
+        run: |
+          $packageDir = Join-Path $env:RUNNER_TEMP "packages"
+          dotnet pack src/DimonSmart.LocalVectorSearchMcp.Core/DimonSmart.LocalVectorSearchMcp.Core.csproj --configuration Release --output $packageDir /p:Version=$env:VERSION
+          if ($LASTEXITCODE -ne 0) { throw "Core pack failed" }
+          dotnet pack src/DimonSmart.LocalVectorSearch/DimonSmart.LocalVectorSearch.csproj --configuration Release --output $packageDir /p:Version=$env:VERSION
+          if ($LASTEXITCODE -ne 0) { throw "Library pack failed" }
+          dotnet restore examples/PackageSmoke/PackageSmoke.csproj --source $packageDir --source https://api.nuget.org/v3/index.json /p:LocalVectorSearchVersion=$env:VERSION
+          if ($LASTEXITCODE -ne 0) { throw "Consumer restore failed" }
+          dotnet run --project examples/PackageSmoke/PackageSmoke.csproj --configuration Release --no-restore --property:LocalVectorSearchVersion=$env:VERSION
+          if ($LASTEXITCODE -ne 0) { throw "Consumer smoke failed" }
 
       - name: Pack and verify tool
         shell: pwsh
@@ -269,6 +282,11 @@ jobs:
       - name: Publish to NuGet.org
         shell: pwsh
         run: |
+          foreach ($id in @("DimonSmart.LocalVectorSearch.Core", "DimonSmart.LocalVectorSearch")) {
+            $libraryPackage = Join-Path $env:RUNNER_TEMP "packages/$id.$env:VERSION.nupkg"
+            dotnet nuget push $libraryPackage --api-key "${{ steps.nuget_login.outputs.NUGET_API_KEY }}" --source "https://api.nuget.org/v3/index.json" --skip-duplicate
+            if ($LASTEXITCODE -ne 0) { throw "Publishing $id failed" }
+          }
           dotnet nuget push "$env:PACKAGE_PATH" `
             --api-key "${{ steps.nuget_login.outputs.NUGET_API_KEY }}" `
             --source "https://api.nuget.org/v3/index.json" `

@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <PackageId>DimonSmart.LocalVectorSearch</PackageId>
+    <Version>0.1.0</Version>
+    <Authors>DimonSmart</Authors>
+    <Description>Embedded Markdown indexing, lexical, vector and hybrid search.</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/DimonSmart/LocalVectorSearchMcp</RepositoryUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../DimonSmart.LocalVectorSearchMcp.Core/DimonSmart.LocalVectorSearchMcp.Core.csproj" />
+    <PackageReference Include="Markdig" Version="1.4.0" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.10" />
+    <PackageReference Include="Microsoft.Extensions.FileSystemGlobbing" Version="10.0.10" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.10" />
+    <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.10" />
+    <PackageReference Include="sqlite-vec" Version="0.1.7-alpha.2.1" />
+    <None Include="../../docs/library.md" Pack="true" PackagePath="README.md" />
+  </ItemGroup>
+</Project>

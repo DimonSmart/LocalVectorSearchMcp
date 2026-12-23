@@ -4,7 +4,7 @@ namespace DimonSmart.LocalVectorSearchMcp.Core.Configuration;
 
 public static class ConfigValidator
 {
-    public static void Validate(LocalVectorSearchMcpConfig config)
+    public static void Validate(LocalVectorSearchMcpConfig config, bool allowCustomEmbeddingProvider = false)
     {
         if (string.IsNullOrWhiteSpace(config.Storage.Path)) throw new ConfigurationException("storage.path is required.");
         if (string.IsNullOrWhiteSpace(config.KnowledgeBase.Root)) throw new ConfigurationException("knowledgeBase.root is required.");
@@ -12,8 +12,8 @@ public static class ConfigValidator
         if (!Directory.Exists(config.KnowledgeBase.Root)) throw new ConfigurationException("knowledgeBase.root does not exist.");
         if (config.KnowledgeBase.Include.Count == 0) throw new ConfigurationException("knowledgeBase.include must contain at least one pattern.");
         if (config.KnowledgeBase.Include.Concat(config.KnowledgeBase.Exclude).Any(string.IsNullOrWhiteSpace)) throw new ConfigurationException("knowledgeBase include and exclude patterns must not be blank.");
-        if (config.Embedding.Provider is not ("openai-compatible" or "none")) throw new ConfigurationException("embedding.provider must be openai-compatible or none.");
-        if (config.Embedding.Enabled && string.IsNullOrWhiteSpace(config.Embedding.ApiKey)) throw new ConfigurationException("embedding.apiKey is required.");
+        if (config.Embedding.Provider is not ("openai-compatible" or "none") && !(allowCustomEmbeddingProvider && config.Embedding.Provider == "custom")) throw new ConfigurationException("embedding.provider must be openai-compatible or none.");
+        if (config.Embedding.Provider == "openai-compatible" && string.IsNullOrWhiteSpace(config.Embedding.ApiKey)) throw new ConfigurationException("embedding.apiKey is required.");
         if (config.Embedding.Enabled && string.IsNullOrWhiteSpace(config.Embedding.Model)) throw new ConfigurationException("embedding.model is required.");
         if (config.Embedding.Enabled && config.Embedding.Dimensions is <= 0) throw new ConfigurationException("embedding.dimensions must be greater than 0 when specified.");
         if (config.Embedding.BatchSize < 1) throw new ConfigurationException("embedding.batchSize must be greater than 0.");
@@ -24,7 +24,7 @@ public static class ConfigValidator
         if (config.Search.LexicalCandidatePoolSize < 1) throw new ConfigurationException("search.lexicalCandidatePoolSize must be greater than 0.");
         if (config.Search.MaxResults < 1) throw new ConfigurationException("search.maxResults must be greater than 0.");
         if (config.Search.RrfK < 1) throw new ConfigurationException("search.rrfK must be greater than 0.");
-        if (config.Embedding.Enabled)
+        if (config.Embedding.Provider == "openai-compatible")
         {
             if (!Uri.TryCreate(config.Embedding.Endpoint, UriKind.Absolute, out var endpoint)) throw new ConfigurationException("embedding.endpoint must be an absolute URI.");
             if (!config.Embedding.AllowRemoteEndpoint && !IsLoopbackHost(endpoint)) throw new ConfigurationException("embedding.endpoint must be loopback unless allowRemoteEndpoint is true.");

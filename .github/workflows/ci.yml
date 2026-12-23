@@ -63,6 +63,19 @@ jobs:
       - name: Test
         run: dotnet test DimonSmart.LocalVectorSearchMcp.sln --configuration Release --no-build --verbosity normal
       
+      - name: Verify standalone library packages
+        shell: pwsh
+        run: |
+          $packageDir = Join-Path $env:RUNNER_TEMP "search-library-packages"
+          dotnet pack src/DimonSmart.LocalVectorSearchMcp.Core/DimonSmart.LocalVectorSearchMcp.Core.csproj --configuration Release --output $packageDir --no-build
+          if ($LASTEXITCODE -ne 0) { throw "Core pack failed" }
+          dotnet pack src/DimonSmart.LocalVectorSearch/DimonSmart.LocalVectorSearch.csproj --configuration Release --output $packageDir --no-build
+          if ($LASTEXITCODE -ne 0) { throw "Library pack failed" }
+          dotnet restore examples/PackageSmoke/PackageSmoke.csproj --source $packageDir --source https://api.nuget.org/v3/index.json
+          if ($LASTEXITCODE -ne 0) { throw "Consumer restore failed" }
+          dotnet run --project examples/PackageSmoke/PackageSmoke.csproj --configuration Release --no-restore
+          if ($LASTEXITCODE -ne 0) { throw "Consumer smoke failed" }
+
       - name: Installed .NET tool JPEG PDF export smoke
         shell: pwsh
         run: |
