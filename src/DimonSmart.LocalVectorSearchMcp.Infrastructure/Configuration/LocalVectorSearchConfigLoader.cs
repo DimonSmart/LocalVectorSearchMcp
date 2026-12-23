@@ -1,5 +1,6 @@
 using DimonSmart.LocalVectorSearchMcp.Core.Configuration;
 using DimonSmart.LocalVectorSearchMcp.Core.Exceptions;
+using DimonSmart.LocalVectorSearchMcp.Core.Embeddings;
 using DimonSmart.LocalVectorSearchMcp.Core.Search;
 using DimonSmart.LocalVectorSearchMcp.Infrastructure.Yaml;
 using YamlDotNet.Serialization;
@@ -116,14 +117,7 @@ public static class LocalVectorSearchConfigLoader
             {
                 Path = options.StoragePath ?? config.Storage.Path
             },
-            Embedding = config.Embedding with
-            {
-                Provider = options.EmbeddingProvider ?? config.Embedding.Provider,
-                Endpoint = options.EmbeddingEndpoint ?? config.Embedding.Endpoint,
-                Model = options.EmbeddingModel ?? config.Embedding.Model,
-                AllowModelDownload = options.AllowModelDownload ?? config.Embedding.AllowModelDownload,
-                ModelDirectory = options.ModelDirectory ?? config.Embedding.ModelDirectory
-            },
+            Embedding = ApplyEmbeddingOverrides(config.Embedding, options),
             KnowledgeBase = config.KnowledgeBase with
             {
                 Root = options.Root ?? config.KnowledgeBase.Root,
@@ -132,6 +126,19 @@ public static class LocalVectorSearchConfigLoader
                 Exclude = options.Exclude.Count > 0 ? options.Exclude : config.KnowledgeBase.Exclude
             }
         };
+
+    private static EmbeddingConfig ApplyEmbeddingOverrides(EmbeddingConfig embedding, CommandLineConfigOptions options)
+    {
+        var result = embedding with
+        {
+            Provider = options.EmbeddingProvider ?? embedding.Provider,
+            Endpoint = options.EmbeddingEndpoint ?? embedding.Endpoint,
+            AllowModelDownload = options.AllowModelDownload ?? embedding.AllowModelDownload,
+            ModelDirectory = options.ModelDirectory ?? embedding.ModelDirectory
+        };
+        // Do not materialize the old provider's implicit model when the provider is overridden.
+        return options.EmbeddingModel is { } model ? result with { Model = model } : result;
+    }
 
     private static SearchMode ParseSearchMode(string? mode, SearchMode defaultMode)
         => mode is null ? defaultMode : mode switch

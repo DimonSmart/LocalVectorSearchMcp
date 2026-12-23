@@ -5,10 +5,10 @@ using Microsoft.ML.Tokenizers;
 
 namespace DimonSmart.LocalVectorSearch.Embeddings;
 
-/// <summary>Multilingual E5-small CPU inference, without an embedding server.</summary>
+/// <summary>CPU inference using one supported, pinned embedded model without an embedding server.</summary>
 public sealed class EmbeddedEmbeddingProvider : IEmbeddingProvider, IDisposable
 {
-    private const int MaxTokens = 512;
+    private readonly EmbeddedModelDefinition model;
     private readonly string cacheDirectory;
     private readonly IEmbeddedModelDownloader? downloader;
     private readonly IProgress<EmbeddedModelDownloadProgress>? progress;
@@ -16,13 +16,36 @@ public sealed class EmbeddedEmbeddingProvider : IEmbeddingProvider, IDisposable
     private InferenceSession? session;
     private SentencePieceTokenizer? tokenizer;
 
-    public static EmbeddingProfile Profile { get; } = new(
-        EmbeddingConfig.EmbeddedModelIdentity, EmbeddingConfig.EmbeddedDimensions, 8);
+    /// <summary>The default profile, retained for consumers of the original E5-only API.</summary>
+    public static EmbeddingProfile Profile { get; } = ProfileFor(EmbeddedModels.DefaultName);
+
+    public static IReadOnlyList<EmbeddedModelDefinition> AvailableModels => EmbeddedModels.All;
+
+    public static EmbeddingProfile ProfileFor(string modelName)
+    {
+        var definition = EmbeddedModels.Get(modelName);
+        return new EmbeddingProfile(definition.Identity, definition.Dimensions, definition.BatchSize);
+    }
+
+    public EmbeddedModelDefinition Model => model;
+    public EmbeddingProfile ModelProfile => ProfileFor(model.Name);
+
+    public static EmbeddedEmbeddingProvider Create(string modelName, string? cacheDirectory = null,
+        IProgress<EmbeddedModelDownloadProgress>? progress = null, bool allowDownload = true,
+        IEmbeddedModelDownloader? downloader = null)
+        => new(EmbeddedModels.Get(modelName), cacheDirectory, progress, allowDownload, downloader);
 
     public EmbeddedEmbeddingProvider(string? cacheDirectory = null, IProgress<EmbeddedModelDownloadProgress>? progress = null,
         bool allowDownload = true, IEmbeddedModelDownloader? downloader = null)
+        : this(EmbeddedModels.Get(EmbeddedModels.DefaultName), cacheDirectory, progress, allowDownload, downloader)
     {
-        this.cacheDirectory = Path.GetFullPath(cacheDirectory ?? EmbeddedModelCache.DefaultDirectory);
+    }
+
+    private EmbeddedEmbeddingProvider(EmbeddedModelDefinition model, string? cacheDirectory,
+        IProgress<EmbeddedModelDownloadProgress>? progress, bool allowDownload, IEmbeddedModelDownloader? downloader)
+    {
+        this.model = model;
+        this.cacheDirectory = Path.GetFullPath(cacheDirectory ?? EmbeddedModelCache.DefaultDirectory(model));
         this.progress = progress;
         this.downloader = allowDownload ? downloader ?? new HttpEmbeddedModelDownloader() : null;
     }
@@ -42,10 +65,10 @@ public sealed class EmbeddedEmbeddingProvider : IEmbeddingProvider, IDisposable
     }
 
     public Task<IReadOnlyList<EmbeddingVector>> EmbedBatchAsync(IReadOnlyList<string> texts, CancellationToken cancellationToken)
-        => EmbedAsync(texts, "passage: ", cancellationToken);
+        => EmbedAsync(texts, model.DocumentPrefix, cancellationToken);
 
     public async Task<EmbeddingVector> EmbedQueryAsync(string text, CancellationToken cancellationToken)
-        => (await EmbedAsync([text], "query: ", cancellationToken)).Single();
+        => (await EmbedAsync([text], model.QueryPrefix, cancellationToken)).Single();
 
     private async Task PrepareCoreAsync(CancellationToken cancellationToken)
     {
@@ -53,7 +76,7 @@ public sealed class EmbeddedEmbeddingProvider : IEmbeddingProvider, IDisposable
             return;
         try
         {
-            await EmbeddedModelCache.EnsureAsync(cacheDirectory, downloader, progress, cancellationToken);
+            await EmbeddedModelCache.EnsureAsync(model, cacheDirectory, downloader, progress, cancellationToken);
             using var modelStream = File.OpenRead(Path.Combine(cacheDirectory, "sentencepiece.bpe.model"));
             tokenizer = SentencePieceTokenizer.Create(modelStream, addBeginningOfSentence: false, addEndOfSentence: false);
             using var options = new SessionOptions
@@ -61,7 +84,7 @@ public sealed class EmbeddedEmbeddingProvider : IEmbeddingProvider, IDisposable
                 IntraOpNumThreads = Math.Min(4, Environment.ProcessorCount),
                 InterOpNumThreads = 1
             };
-            session = new InferenceSession(Path.Combine(cacheDirectory, "model_quantized.onnx"), options);
+            session = new InferenceSession(Path.Combine(cacheDirectory, model.ModelFileName), options);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -71,7 +94,7 @@ public sealed class EmbeddedEmbeddingProvider : IEmbeddingProvider, IDisposable
             or OperationCanceledException or OnnxRuntimeException or DllNotFoundException or TypeInitializationException
             or ArgumentException)
         {
-            throw new EmbeddingProviderException("Embedded E5 model is unavailable. Check network access, model cache and local ONNX runtime.", ex);
+            throw new EmbeddingProviderException($"Embedded model {model.Name} is unavailable. Check network access, model cache and local ONNX runtime.", ex);
         }
     }
 
@@ -85,7 +108,7 @@ public sealed class EmbeddedEmbeddingProvider : IEmbeddingProvider, IDisposable
             await PrepareCoreAsync(cancellationToken);
             var results = new List<EmbeddingVector>(texts.Count);
             // Bound inference memory independently of the caller's batch size.
-            foreach (var batch in texts.Chunk(Profile.BatchSize))
+            foreach (var batch in texts.Chunk(model.BatchSize))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 results.AddRange(Infer(batch, prefix, cancellationToken));
@@ -94,7 +117,7 @@ public sealed class EmbeddedEmbeddingProvider : IEmbeddingProvider, IDisposable
         }
         catch (OnnxRuntimeException ex)
         {
-            throw new EmbeddingProviderException("Embedded E5 inference failed.", ex);
+            throw new EmbeddingProviderException($"Embedded model {model.Name} inference failed.", ex);
         }
         finally
         {
@@ -106,7 +129,7 @@ public sealed class EmbeddedEmbeddingProvider : IEmbeddingProvider, IDisposable
     {
         // XLM-R reserves <s>=0, <pad>=1, </s>=2, <unk>=3. SentencePiece's ordinary ids are offset by one.
         var tokens = texts.Select(text => new long[] { 0 }.Concat(tokenizer!.EncodeToIds(prefix + text)
-            .Take(MaxTokens - 2).Select(id => id == 0 ? 3L : id + 1L)).Append(2).ToArray()).ToArray();
+            .Take(model.MaxTokens - 2).Select(id => id == 0 ? 3L : id + 1L)).Append(2).ToArray()).ToArray();
         var width = tokens.Max(t => t.Length);
         var ids = new DenseTensor<long>([texts.Length, width]);
         var mask = new DenseTensor<long>([texts.Length, width]);
@@ -124,17 +147,25 @@ public sealed class EmbeddedEmbeddingProvider : IEmbeddingProvider, IDisposable
         if (session!.InputMetadata.ContainsKey("token_type_ids"))
             inputs.Add(NamedOnnxValue.CreateFromTensor("token_type_ids", new DenseTensor<long>([texts.Length, width])));
 
-        using var output = session.Run(inputs);
+        using var output = session.Run(inputs, [model.OutputName]);
         cancellationToken.ThrowIfCancellationRequested();
-        var hidden = output.Single(v => v.Name == "last_hidden_state").AsTensor<float>();
+        var hidden = output.Single(v => v.Name == model.OutputName).AsTensor<float>();
         var vectors = new List<EmbeddingVector>(texts.Length);
         for (var row = 0; row < texts.Length; row++)
         {
-            var vector = new float[Profile.Dimensions];
-            for (var col = 0; col < tokens[row].Length; col++)
+            var vector = new float[model.Dimensions];
+            if (model.PoolTokenEmbeddings)
+            {
+                for (var col = 0; col < tokens[row].Length; col++)
+                    for (var dim = 0; dim < vector.Length; dim++)
+                        vector[dim] += hidden[row, col, dim];
+                // Unit-normalizing the sum is equivalent to normalizing the masked mean.
+            }
+            else
+            {
                 for (var dim = 0; dim < vector.Length; dim++)
-                    vector[dim] += hidden[row, col, dim];
-            // Unit-normalizing the sum is equivalent to normalizing the masked mean.
+                    vector[dim] = hidden[row, dim];
+            }
             var norm = Math.Sqrt(vector.Sum(value => (double)value * value));
             if (!double.IsFinite(norm) || norm <= 0)
                 throw new EmbeddingProviderException("Embedded model returned an invalid embedding.");

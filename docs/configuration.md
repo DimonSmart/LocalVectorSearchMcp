@@ -277,54 +277,47 @@ Search requests can independently narrow already indexed documents with optional
 
 ## Embedded semantic search without Ollama
 
-Starting with v0.1.7, `embedding.provider: embedded` uses a fixed multilingual
-E5-small ONNX model (384 dimensions) on CPU. There is no requirement for
-Python, a GPU, or an external inference service.
+The embedded provider performs ONNX inference on CPU, without Python, GPU, Ollama or an external server. Choose a supported pinned model with the same model setting used by the OpenAI-compatible provider:
+
+| Model name | Dimensions | Download (model and tokenizer) |
+| --- | ---: | ---: |
+| `multilingual-e5-small` | 384 | ~123 MB (default; v0.1.7+) |
+| `bge-m3` | 1024 | ~575 MB (v0.1.8+; heavier multilingual model) |
 
 ```bash
-local-vector-search-mcp --embedding-provider embedded --prepare-model
-local-vector-search-mcp --embedding-provider embedded --reindex
+local-vector-search-mcp --embedding-provider embedded --embedding-model bge-m3 --prepare-model
+local-vector-search-mcp --embedding-provider embedded --embedding-model bge-m3 --reindex
 ```
 
-Preparation is optional: the first actual embedding operation downloads
-the model and tokenizer automatically if they are missing (about 123 MB).
-Files are pinned to a specific revision and verified for size and SHA-256;
-they are shared between projects in the current user's local application data
-directory under `DimonSmart/LocalVectorSearch/models/<revision>`. Progress is
-reported on stderr; subsequent runs can use the verified model offline.
-Configuration, source reads, status and lexical-only searches do not trigger
-model downloads.
+With no explicit model name the embedded provider selects E5. The OpenAI-compatible provider still defaults to `bge-m3:latest`. If a YAML file explicitly sets an external model, replace that value with one of the embedded names when switching providers. Unknown names fail during configuration; arbitrary ONNX weights are not silently accepted.
 
-To prohibit downloading and use a local, possibly read-only directory, take
-`model_quantized.onnx` from the `onnx/` folder and
-`sentencepiece.bpe.model` from the root of
-[Xenova's pinned E5-small export](https://huggingface.co/Xenova/multilingual-e5-small/tree/761b726dd34fb83930e26aab4e9ac3899aa1fa78)
-and place both files directly in the model directory.
+Preparation is optional: the first actual embedding operation downloads only the selected model and tokenizer. Each pinned revision has a separate per-user cache under `DimonSmart/LocalVectorSearch/models/<revision>` in local application data. Files are verified by size and SHA-256; subsequent runs can use the verified model offline. Configuration, source reads, status and lexical-only searches do not trigger downloads.
+
+To prohibit downloading and use a local, possibly read-only directory, take the indicated ONNX file from the pinned export’s `onnx/` folder and `sentencepiece.bpe.model` from its root:
+
+- E5: [Xenova pinned E5 export](https://huggingface.co/Xenova/multilingual-e5-small/tree/761b726dd34fb83930e26aab4e9ac3899aa1fa78), `model_quantized.onnx`.
+- BGE-M3: [Xenova pinned BGE-M3 export](https://huggingface.co/Xenova/bge-m3/tree/4de13258303883538bd53b696b452bf8099f0858), `sentence_transformers_quantized.onnx`.
+
+Place both files directly in the model directory. Example:
 
 ```yaml
 embedding:
   provider: embedded
+  model: bge-m3
   allowModelDownload: false
-  modelDirectory: D:/Models/e5
+  modelDirectory: D:/Models/bge-m3
 ```
 
 Or use the equivalent CLI arguments:
 
 ```bash
-local-vector-search-mcp --embedding-provider embedded \
-  --model-directory /models/e5 --no-model-download --reindex
+local-vector-search-mcp --embedding-provider embedded --embedding-model bge-m3 \
+  --model-directory /models/bge-m3 --no-model-download --reindex
 ```
 
-If either file is missing or invalid, an embedding-provider error is returned
-rather than contacting the network. The model directory is not written to in
-this mode. External endpoint, API key, model name and dimensions are ignored
-for embedded mode. For host-defined model acquisition, see the
-[.NET library guide](library.md#local-embeddings-without-ollama).
+If either asset is missing or invalid, an embedding-provider error is returned rather than contacting the network. The model directory is not written to in this mode. External endpoint, API key and dimensions are ignored for embedded mode. For host-defined model acquisition, see the [.NET library guide](library.md#local-embeddings-without-ollama).
 
-E5 accepts up to 512 tokens, including prefixes; choose smaller
-`chunking.maxChunkBytes` (for example 1600) for long passages if appropriate.
-Changing the model identity or chunking requires an explicit forced rebuild
-of the derived index. Markdown is not migrated.
+Both built-in models currently accept up to 512 tokens per input, including prefixes where applicable. Choose smaller `chunking.maxChunkBytes` (for example 1600) for long passages if appropriate. Changing the model or chunking requires an explicit forced rebuild of the derived index. Markdown is not migrated.
 
 ## Embedding endpoints
 

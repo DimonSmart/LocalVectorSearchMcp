@@ -1,3 +1,4 @@
+using DimonSmart.LocalVectorSearch.Embeddings;
 using DimonSmart.LocalVectorSearchMcp.Core.Configuration;
 using DimonSmart.LocalVectorSearchMcp.Core.Embeddings;
 using DimonSmart.LocalVectorSearchMcp.Core.Exceptions;
@@ -29,6 +30,10 @@ public sealed class KnowledgeBase : IAsyncDisposable
             throw new ArgumentException("Root and index path must be absolute.", nameof(options));
         if ((options.Embedding is null) != (embeddingProvider is null))
             throw new ArgumentException("Specify both an embedding profile and provider, or neither.", nameof(options));
+        if (embeddingProvider is EmbeddedEmbeddingProvider embedded &&
+            (options.Embedding!.ModelIdentity != embedded.ModelProfile.ModelIdentity ||
+             options.Embedding.Dimensions != embedded.ModelProfile.Dimensions))
+            throw new ConfigurationException("Embedding profile must match the selected embedded model.");
         var embedding = options.Embedding is { } profile
             ? new EmbeddingConfig { Provider = "custom", Model = profile.ModelIdentity, Dimensions = profile.Dimensions, BatchSize = profile.BatchSize }
             : new EmbeddingConfig { Provider = "none" };

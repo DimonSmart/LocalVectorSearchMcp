@@ -64,20 +64,19 @@ No persistent API key is needed.
 
 ## Local embeddings without Ollama
 
-For local CPU vectorization, use the built-in multilingual E5-small provider.
+For local CPU vectorization, select the built-in multilingual E5-small (default) or BGE-M3 provider (v0.1.8+).
 It uses ONNX Runtime and SentencePiece, with no Python, GPU, or Ollama.
-The pinned quantized model is stored outside the NuGet package (about 123 MB
-including tokenizer). The first explicit preparation or embedding operation
+Pinned quantized models are stored outside the NuGet package (E5 ~123 MB; BGE-M3 ~575 MB including tokenizers). The first explicit preparation or embedding operation
 downloads missing files from Hugging Face with size and SHA-256 verification.
 Later requests work offline; there is no download for lexical-only use.
 
 ```csharp
 using DimonSmart.LocalVectorSearch.Embeddings;
 
-using var provider = new EmbeddedEmbeddingProvider();
+using var provider = EmbeddedEmbeddingProvider.Create("bge-m3"); // or "multilingual-e5-small"
 await provider.PrepareAsync(); // Optional pre-download; can report progress to the host.
 await using var kb = KnowledgeBase.Open(
-    new KnowledgeBaseOptions(root, indexPath) { Embedding = EmbeddedEmbeddingProvider.Profile },
+    new KnowledgeBaseOptions(root, indexPath) { Embedding = provider.ModelProfile },
     provider);
 await kb.ReindexAsync(new ReindexRequest(ReindexScope.Changed, false));
 var hits = await kb.SearchAsync(new SearchRequest("search question", SearchMode.Hybrid, 10));
@@ -90,16 +89,11 @@ provide the pinned assets from another source or require user confirmation;
 the library always verifies the bytes before installing them. By default all projects share
 the current user's local application data directory under
 `DimonSmart/LocalVectorSearch/models/<revision>`. The cache may also be
-pre-populated for offline installation with `model_quantized.onnx` and
-`sentencepiece.bpe.model` from the exact pinned revision. For example:
-`new EmbeddedEmbeddingProvider("/models/e5", allowDownload: false)`.
+pre-populated for offline installation with the model-specific ONNX file and `sentencepiece.bpe.model` from the exact pinned revision (see [configuration](configuration.md#embedded-semantic-search-without-ollama)). For example: `EmbeddedEmbeddingProvider.Create("bge-m3", "/models/bge", allowDownload: false)`.
 This never calls the downloader, never writes to the model directory, and
-fails with an actionable provider error if either asset is absent or invalid. The provider internally distinguishes
-query and document E5 prefixes through `EmbedQueryAsync` and
-`EmbedBatchAsync`. Existing custom providers retain their behavior via the
-default query method. The model accepts at most 512 tokens, including prefixes;
+fails with an actionable provider error if either asset is absent or invalid. Enumerate `EmbeddedEmbeddingProvider.AvailableModels` for names and dimensions; this never downloads anything. Use `provider.ModelProfile` for each selected model, or `ProfileFor(modelName)` without loading weights. The original constructor and static `Profile` still select default E5. E5 distinguishes query and document prefixes through `EmbedQueryAsync` and `EmbedBatchAsync`; BGE-M3 uses its dense sentence embedding without prefixes. Existing custom providers retain their behavior via the
+default query method. The selected model accepts at most 512 tokens, including prefixes;
 for long content, smaller chunks (for example 1600 bytes) can reduce truncation.
 Changing embedding profile requires an explicit forced rebuild.
 The original [E5-small model](https://huggingface.co/intfloat/multilingual-e5-small)
-is MIT licensed; the pinned CPU quantized export is from
-[Xenova](https://huggingface.co/Xenova/multilingual-e5-small/tree/761b726dd34fb83930e26aab4e9ac3899aa1fa78).
+and [BGE-M3 model](https://huggingface.co/BAAI/bge-m3) are MIT licensed; pinned CPU quantized exports are available from [Xenova E5](https://huggingface.co/Xenova/multilingual-e5-small/tree/761b726dd34fb83930e26aab4e9ac3899aa1fa78) and [Xenova BGE-M3](https://huggingface.co/Xenova/bge-m3/tree/4de13258303883538bd53b696b452bf8099f0858).

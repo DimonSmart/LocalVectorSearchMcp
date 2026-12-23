@@ -87,7 +87,7 @@ public static class SearchServiceRegistration
         }
         else if (config.Embedding.Provider == "embedded")
         {
-            services.AddSingleton<IEmbeddingProvider>(_ => new EmbeddedEmbeddingProvider(
+            services.AddSingleton<IEmbeddingProvider>(_ => EmbeddedEmbeddingProvider.Create(config.Embedding.Model,
                 cacheDirectory: config.Embedding.ModelDirectory, progress: modelDownloadProgress,
                 allowDownload: config.Embedding.AllowModelDownload));
         }

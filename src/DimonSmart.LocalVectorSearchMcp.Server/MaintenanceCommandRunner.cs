@@ -22,7 +22,7 @@ internal static class MaintenanceCommandRunner
             if (services.GetRequiredService<IEmbeddingProvider>() is not EmbeddedEmbeddingProvider provider)
                 throw new ConfigurationException("--prepare-model requires --embedding-provider embedded.");
             await provider.PrepareAsync(cancellationToken);
-            Console.WriteLine(JsonSerializer.Serialize(EmbeddedEmbeddingProvider.Profile, JsonOptions.Default));
+            Console.WriteLine(JsonSerializer.Serialize(provider.ModelProfile, JsonOptions.Default));
             return;
         }
 

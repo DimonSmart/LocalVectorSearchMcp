@@ -60,11 +60,11 @@ You can also run a pinned release directly with `dnx`, without a global installa
 
 | Provider | Best for | Requirements |
 | --- | --- | --- |
-| `embedded` | Multilingual semantic and hybrid search | Local E5-small on CPU; v0.1.7+, one-time model download (~123 MB) or pre-provisioned files |
+| `embedded` | Multilingual semantic and hybrid search | CPU: E5-small (~123 MB, default) or BGE-M3 (~575 MB, v0.1.8+); one-time download or pre-provisioned files |
 | `openai-compatible` | Your preferred embedding model, including BGE-M3 | Ollama or another OpenAI-compatible endpoint (existing default) |
 | `none` | Exact terms, identifiers, and fully offline operation | No embedding model or service |
 
-Embedded E5 works offline after model preparation. You can disable downloading
+Embedded models work offline after model preparation. Select BGE-M3 with `--embedding-model bge-m3`. You can disable downloading
 entirely, provide the model yourself, or implement a custom downloader in .NET.
 See [embedding configuration](https://github.com/DimonSmart/LocalVectorSearchMcp/blob/main/docs/configuration.md#embedded-semantic-search-without-ollama).
 

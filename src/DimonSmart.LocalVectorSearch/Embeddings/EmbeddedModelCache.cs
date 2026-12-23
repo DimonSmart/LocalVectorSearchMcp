@@ -5,35 +5,22 @@ namespace DimonSmart.LocalVectorSearch.Embeddings;
 
 internal static class EmbeddedModelCache
 {
-    internal const string Revision = "761b726dd34fb83930e26aab4e9ac3899aa1fa78";
-    private const string Source = "https://huggingface.co/Xenova/multilingual-e5-small/resolve/" + Revision + "/";
-    private static readonly EmbeddedModelFile[] Files =
-    [
-        new("model_quantized.onnx", new Uri(Source + "onnx/model_quantized.onnx?download=true"), 118308185,
-            "f80102d3f2a1229f387d3c81909990d8945513e347b0eab049f7de3c6f98c193"),
-        new("sentencepiece.bpe.model", new Uri(Source + "sentencepiece.bpe.model?download=true"), 5069051,
-            "cfc8146abe2a0488e9e2a0c56de7952f7c11ab059eca145a0a727afce0db2865")
-    ];
-
-    internal static string DefaultDirectory
+    internal static string DefaultDirectory(EmbeddedModelDefinition model)
     {
-        get
-        {
-            var root = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData,
-                Environment.SpecialFolderOption.DoNotVerify);
-            if (string.IsNullOrEmpty(root))
-                throw new EmbeddingProviderException("No local application data directory is available for the embedded model.");
-            return Path.Combine(root, "DimonSmart", "LocalVectorSearch", "models", Revision);
-        }
+        var root = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData,
+            Environment.SpecialFolderOption.DoNotVerify);
+        if (string.IsNullOrEmpty(root))
+            throw new EmbeddingProviderException("No local application data directory is available for the embedded model.");
+        return Path.Combine(root, "DimonSmart", "LocalVectorSearch", "models", model.Revision);
     }
 
-    internal static async Task EnsureAsync(string directory, IEmbeddedModelDownloader? downloader,
+    internal static async Task EnsureAsync(EmbeddedModelDefinition model, string directory, IEmbeddedModelDownloader? downloader,
         IProgress<EmbeddedModelDownloadProgress>? progress, CancellationToken cancellationToken)
     {
         // A pre-provisioned, verified model can even live in a read-only directory.
         if (downloader is null)
         {
-            foreach (var file in Files)
+            foreach (var file in model.Files)
                 if (!await IsValidAsync(Path.Combine(directory, file.FileName), file.Size, file.Sha256, cancellationToken))
                     throw new EmbeddingProviderException($"Embedded model file {file.FileName} is missing or invalid; downloading is disabled.");
             return;
@@ -45,8 +32,8 @@ internal static class EmbeddedModelCache
         var token = timeout.Token;
         // A shared cache may be prepared by multiple processes simultaneously.
         await using var modelLock = await AcquireLockAsync(Path.Combine(directory, ".download.lock"), token);
-        foreach (var file in Files)
-            await EnsureFileAsync(directory, file, downloader, progress, token);
+        foreach (var file in model.Files)
+            await EnsureFileAsync(directory, new EmbeddedModelFile(file.FileName, file.DownloadUri, file.Size, file.Sha256), downloader, progress, token);
     }
 
     private static async Task<FileStream> AcquireLockAsync(string path, CancellationToken cancellationToken)
