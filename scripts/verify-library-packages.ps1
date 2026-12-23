@@ -8,6 +8,25 @@ $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 
 $packageDirectory = (Resolve-Path -LiteralPath $PackageDirectory).Path
+$libraryPath = Join-Path $packageDirectory "DimonSmart.LocalVectorSearch.$Version.nupkg"
+if (-not (Test-Path -LiteralPath $libraryPath)) { throw "Library package missing" }
+$archive = [System.IO.Compression.ZipFile]::OpenRead($libraryPath)
+try {
+    if (-not $archive.GetEntry("lib/net10.0/DimonSmart.LocalVectorSearchMcp.Core.dll")) {
+        throw "Core assembly is missing from the library package"
+    }
+    $nuspec = $archive.GetEntry("DimonSmart.LocalVectorSearch.nuspec")
+    $reader = [System.IO.StreamReader]::new($nuspec.Open())
+    try {
+        $manifest = $reader.ReadToEnd()
+        if ($manifest -match '<dependency id="DimonSmart.LocalVectorSearch(\.Core|Mcp\.Core)"') {
+            throw "Library has an unexpected dependency on a standalone Core package"
+        }
+    }
+    finally { $reader.Dispose() }
+}
+finally { $archive.Dispose() }
+
 $escapedDirectory = [System.Security.SecurityElement]::Escape($packageDirectory)
 $workingDirectory = Join-Path ([System.IO.Path]::GetTempPath()) "local-vector-search-package-smoke-$([Guid]::NewGuid().ToString('N'))"
 New-Item -ItemType Directory -Path $workingDirectory | Out-Null
@@ -29,7 +48,6 @@ try {
   <packageSourceMapping>
     <packageSource key="local">
       <package pattern="DimonSmart.LocalVectorSearch" />
-      <package pattern="DimonSmart.LocalVectorSearch.Core" />
     </packageSource>
     <packageSource key="nuget.org">
       <package pattern="*" />

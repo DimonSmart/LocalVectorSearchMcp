@@ -10,15 +10,23 @@
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <RepositoryUrl>https://github.com/DimonSmart/LocalVectorSearchMcp</RepositoryUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <TargetsForTfmSpecificBuildOutput>$(TargetsForTfmSpecificBuildOutput);IncludeCoreAssembly</TargetsForTfmSpecificBuildOutput>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../DimonSmart.LocalVectorSearchMcp.Core/DimonSmart.LocalVectorSearchMcp.Core.csproj" />
+    <ProjectReference Include="../DimonSmart.LocalVectorSearchMcp.Core/DimonSmart.LocalVectorSearchMcp.Core.csproj" PrivateAssets="all" />
     <PackageReference Include="Markdig" Version="1.4.0" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.10" />
     <PackageReference Include="Microsoft.Extensions.FileSystemGlobbing" Version="10.0.10" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.10" />
     <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.10" />
+    <!-- Core is shipped inside this package, so declare its runtime dependency here. -->
+    <PackageReference Include="System.IO.Hashing" Version="10.0.10" />
     <PackageReference Include="sqlite-vec" Version="0.1.7-alpha.2.1" />
     <None Include="../../docs/library.md" Pack="true" PackagePath="README.md" />
   </ItemGroup>
+  <Target Name="IncludeCoreAssembly">
+    <ItemGroup>
+      <BuildOutputInPackage Include="$(TargetDir)DimonSmart.LocalVectorSearchMcp.Core.dll" />
+    </ItemGroup>
+  </Target>
 </Project>

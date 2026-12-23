@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <ProjectReference Include="..\DimonSmart.LocalVectorSearchMcp.Core\DimonSmart.LocalVectorSearchMcp.Core.csproj" />
     <ProjectReference Include="..\DimonSmart.LocalVectorSearch\DimonSmart.LocalVectorSearch.csproj" />
   </ItemGroup>
 
@@ -13,6 +14,7 @@
   </ItemGroup>
 
   <PropertyGroup>
+    <IsPackable>false</IsPackable>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>

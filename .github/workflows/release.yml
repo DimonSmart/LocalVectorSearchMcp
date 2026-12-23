@@ -196,8 +196,6 @@ jobs:
         shell: pwsh
         run: |
           $packageDir = Join-Path $env:RUNNER_TEMP "packages"
-          dotnet pack src/DimonSmart.LocalVectorSearchMcp.Core/DimonSmart.LocalVectorSearchMcp.Core.csproj --configuration Release --output $packageDir /p:Version=$env:VERSION
-          if ($LASTEXITCODE -ne 0) { throw "Core pack failed" }
           dotnet pack src/DimonSmart.LocalVectorSearch/DimonSmart.LocalVectorSearch.csproj --configuration Release --output $packageDir /p:Version=$env:VERSION
           if ($LASTEXITCODE -ne 0) { throw "Library pack failed" }
           ./scripts/verify-library-packages.ps1 -PackageDirectory $packageDir -Version $env:VERSION
@@ -279,11 +277,9 @@ jobs:
       - name: Publish to NuGet.org
         shell: pwsh
         run: |
-          foreach ($id in @("DimonSmart.LocalVectorSearch.Core", "DimonSmart.LocalVectorSearch")) {
-            $libraryPackage = Join-Path $env:RUNNER_TEMP "packages/$id.$env:VERSION.nupkg"
-            dotnet nuget push $libraryPackage --api-key "${{ steps.nuget_login.outputs.NUGET_API_KEY }}" --source "https://api.nuget.org/v3/index.json" --skip-duplicate
-            if ($LASTEXITCODE -ne 0) { throw "Publishing $id failed" }
-          }
+          $libraryPackage = Join-Path $env:RUNNER_TEMP "packages/DimonSmart.LocalVectorSearch.$env:VERSION.nupkg"
+          dotnet nuget push $libraryPackage --api-key "${{ steps.nuget_login.outputs.NUGET_API_KEY }}" --source "https://api.nuget.org/v3/index.json" --skip-duplicate
+          if ($LASTEXITCODE -ne 0) { throw "Publishing search library failed" }
           dotnet nuget push "$env:PACKAGE_PATH" `
             --api-key "${{ steps.nuget_login.outputs.NUGET_API_KEY }}" `
             --source "https://api.nuget.org/v3/index.json" `
@@ -293,7 +289,7 @@ jobs:
       - name: Verify published NuGet versions
         shell: pwsh
         run: |
-          foreach ($id in @("DimonSmart.LocalVectorSearch.Core", "DimonSmart.LocalVectorSearch", "DimonSmart.LocalVectorSearchMcp")) {
+          foreach ($id in @("DimonSmart.LocalVectorSearch", "DimonSmart.LocalVectorSearchMcp")) {
             $lower = $id.ToLowerInvariant()
             $uri = "https://api.nuget.org/v3-flatcontainer/$lower/index.json"
             $available = $false
@@ -394,7 +390,7 @@ jobs:
           dotnet add package DimonSmart.LocalVectorSearch --version ${VERSION}
           ```
 
-          The corresponding Core contracts package is restored automatically.
+          The library includes the Core contracts assembly.
 
           ### Portable binaries
 
