@@ -1,0 +1,35 @@
+name: Request Release 0.1.7
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/request-release-0.1.7.yml'
+
+permissions: {}
+
+jobs:
+  request-release:
+    if: github.repository == 'DimonSmart/LocalVectorSearchMcp'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - name: Tag verified source and dispatch release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERIFIED_SHA: 3d8342bbd947b8cd36d035d3713f4a2221a42c05
+          CI_RUN: '51331066211'
+          RELEASE_TAG: v0.1.7
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CI_RUN" --jq .head_sha)" = "$VERIFIED_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CI_RUN" --jq .conclusion)" = success
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "::error::Release tag already exists; refusing to overwrite"
+            exit 1
+          fi
+          gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$RELEASE_TAG" -f sha="$VERIFIED_SHA"
+          gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref "$RELEASE_TAG"
