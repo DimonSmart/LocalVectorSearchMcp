@@ -7,7 +7,7 @@ namespace DimonSmart.LocalVectorSearchMcp.Infrastructure.Storage;
 
 public sealed class SqliteSchemaInitializer(SqliteConnectionFactory factory, LocalVectorSearchMcpConfig config) : IIndexInitializer
 {
-    private int EffectiveEmbeddingDimensions => config.Embedding.Dimensions ?? 1024;
+    private int EffectiveEmbeddingDimensions => config.Embedding.EffectiveDimensions;
 
     public async Task InitializeAsync(CancellationToken cancellationToken)
     {

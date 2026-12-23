@@ -6,6 +6,9 @@ storage:
 
 embedding:
   provider: openai-compatible
+  # For provider: embedded only; set false to require pre-downloaded assets.
+  allowModelDownload: true
+  modelDirectory: null
   endpoint: http://localhost:11434/v1
   apiKey: ollama
   model: bge-m3:latest

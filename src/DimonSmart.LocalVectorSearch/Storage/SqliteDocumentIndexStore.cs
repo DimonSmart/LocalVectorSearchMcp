@@ -11,7 +11,7 @@ public sealed class SqliteDocumentIndexStore(
     LocalVectorSearchMcpConfig config,
     SqliteDocumentDeletionService deletionService) : IDocumentIndexStore
 {
-    private int EffectiveEmbeddingDimensions => config.Embedding.Dimensions ?? 1024;
+    private int EffectiveEmbeddingDimensions => config.Embedding.EffectiveDimensions;
 
     public async Task<IReadOnlyDictionary<string, string>> GetDocumentHashesAsync(CancellationToken cancellationToken)
     {
@@ -106,7 +106,7 @@ public sealed class SqliteDocumentIndexStore(
             insertChunk.AddParameter("$text", chunk.Text);
             insertChunk.AddParameter("$heading", chunk.HeadingPath);
             insertChunk.AddParameter("$hash", config.Embedding.Enabled ? chunk.EmbeddingTextHash : null);
-            insertChunk.AddParameter("$model", config.Embedding.Enabled ? config.Embedding.Model : null);
+            insertChunk.AddParameter("$model", config.Embedding.Enabled ? config.Embedding.EffectiveModel : null);
             insertChunk.AddParameter("$dim", vector?.Values.Length);
             var chunkId = (long)(await insertChunk.ExecuteScalarAsync(cancellationToken))!;
 

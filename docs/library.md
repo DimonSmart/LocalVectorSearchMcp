@@ -61,3 +61,45 @@ include `DimonSmart.LocalVectorSearch` and authorize creating new packages
 as well as publishing new versions. The existing MCP package must remain
 authorized. See [NuGet Trusted Publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing).
 No persistent API key is needed.
+
+## Local embeddings without Ollama
+
+For local CPU vectorization, use the built-in multilingual E5-small provider.
+It uses ONNX Runtime and SentencePiece, with no Python, GPU, or Ollama.
+The pinned quantized model is stored outside the NuGet package (about 123 MB
+including tokenizer). The first explicit preparation or embedding operation
+downloads missing files from Hugging Face with size and SHA-256 verification.
+Later requests work offline; there is no download for lexical-only use.
+
+```csharp
+using DimonSmart.LocalVectorSearch.Embeddings;
+
+using var provider = new EmbeddedEmbeddingProvider();
+await provider.PrepareAsync(); // Optional pre-download; can report progress to the host.
+await using var kb = KnowledgeBase.Open(
+    new KnowledgeBaseOptions(root, indexPath) { Embedding = EmbeddedEmbeddingProvider.Profile },
+    provider);
+await kb.ReindexAsync(new ReindexRequest(ReindexScope.Changed, false));
+var hits = await kb.SearchAsync(new SearchRequest("search question", SearchMode.Hybrid, 10));
+```
+
+The optional constructor arguments are a model/cache directory,
+`IProgress<EmbeddedModelDownloadProgress>`, `allowDownload` (default true),
+and an `IEmbeddedModelDownloader` implementation. A custom downloader can
+provide the pinned assets from another source or require user confirmation;
+the library always verifies the bytes before installing them. By default all projects share
+the current user's local application data directory under
+`DimonSmart/LocalVectorSearch/models/<revision>`. The cache may also be
+pre-populated for offline installation with `model_quantized.onnx` and
+`sentencepiece.bpe.model` from the exact pinned revision. For example:
+`new EmbeddedEmbeddingProvider("/models/e5", allowDownload: false)`.
+This never calls the downloader, never writes to the model directory, and
+fails with an actionable provider error if either asset is absent or invalid. The provider internally distinguishes
+query and document E5 prefixes through `EmbedQueryAsync` and
+`EmbedBatchAsync`. Existing custom providers retain their behavior via the
+default query method. The model accepts at most 512 tokens, including prefixes;
+for long content, smaller chunks (for example 1600 bytes) can reduce truncation.
+Changing embedding profile requires an explicit forced rebuild.
+The original [E5-small model](https://huggingface.co/intfloat/multilingual-e5-small)
+is MIT licensed; the pinned CPU quantized export is from
+[Xenova](https://huggingface.co/Xenova/multilingual-e5-small/tree/761b726dd34fb83930e26aab4e9ac3899aa1fa78).

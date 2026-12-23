@@ -1,4 +1,7 @@
 using System.Text.Json;
+using DimonSmart.LocalVectorSearch.Embeddings;
+using DimonSmart.LocalVectorSearchMcp.Core.Embeddings;
+using DimonSmart.LocalVectorSearchMcp.Core.Exceptions;
 using DimonSmart.LocalVectorSearchMcp.Core.Reindexing;
 using DimonSmart.LocalVectorSearchMcp.Core.Storage;
 using Microsoft.Extensions.DependencyInjection;
@@ -12,6 +15,17 @@ internal static class MaintenanceCommandRunner
         MaintenanceCommandOptions options,
         CancellationToken cancellationToken)
     {
+        if (options.PrepareModel)
+        {
+            if (options.Reindex || options.Status || options.Force)
+                throw new ConfigurationException("--prepare-model must be used separately from --reindex, --status and --force.");
+            if (services.GetRequiredService<IEmbeddingProvider>() is not EmbeddedEmbeddingProvider provider)
+                throw new ConfigurationException("--prepare-model requires --embedding-provider embedded.");
+            await provider.PrepareAsync(cancellationToken);
+            Console.WriteLine(JsonSerializer.Serialize(EmbeddedEmbeddingProvider.Profile, JsonOptions.Default));
+            return;
+        }
+
         if (options.Reindex)
         {
             var indexer = services.GetRequiredService<IKnowledgeBaseIndexer>();

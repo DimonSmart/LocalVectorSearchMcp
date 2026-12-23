@@ -39,4 +39,13 @@
     <None Include="..\..\README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
 
+  <!-- Debug symbols and mobile-only ONNX binaries are not needed by the desktop CLI.
+       Keep the universal .NET tool below NuGet.org's package size limit. -->
+  <Target Name="TrimDesktopToolPackage" AfterTargets="PackTool">
+    <ItemGroup>
+      <TfmSpecificPackageFile Remove="@(TfmSpecificPackageFile)"
+        Condition="'%(TfmSpecificPackageFile.Extension)' == '.pdb' Or '%(TfmSpecificPackageFile.Filename)%(TfmSpecificPackageFile.Extension)' == 'onnxruntime.aar' Or '%(TfmSpecificPackageFile.Filename)%(TfmSpecificPackageFile.Extension)' == 'onnxruntime.xcframework.zip'" />
+    </ItemGroup>
+  </Target>
+
 </Project>

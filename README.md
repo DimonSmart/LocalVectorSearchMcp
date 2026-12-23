@@ -111,7 +111,40 @@ dotnet tool install --global DimonSmart.LocalVectorSearchMcp
 ollama pull bge-m3:latest
 ```
 
-Make sure Ollama is running before the first reindex.
+For the default OpenAI-compatible provider, make sure Ollama is running before the first reindex.
+
+### Local semantic search without Ollama
+
+Select `--embedding-provider embedded` (or set `embedding.provider: embedded` in YAML).
+The fixed multilingual E5-small CPU model (384 dimensions) needs no GPU or external service.
+The first embedding operation downloads about 123 MB of pinned model files to
+the current user's shared local application data cache. Download progress goes
+to stderr; subsequent runs reuse verified files offline. Optionally prepare the
+cache in advance:
+
+```sh
+local-vector-search-mcp --embedding-provider embedded --prepare-model
+local-vector-search-mcp --embedding-provider embedded --reindex
+```
+
+Automatic download is enabled by default. To use pre-downloaded files and
+forbid network access for model acquisition, place the pinned
+`model_quantized.onnx` and `sentencepiece.bpe.model` from
+[Xenova's fixed revision](https://huggingface.co/Xenova/multilingual-e5-small/tree/761b726dd34fb83930e26aab4e9ac3899aa1fa78)
+in a directory, then run:
+
+```sh
+local-vector-search-mcp --embedding-provider embedded --model-directory /models/e5 --no-model-download --reindex
+```
+
+The same options are available in YAML as `embedding.modelDirectory` and
+`embedding.allowModelDownload: false`. Missing or invalid assets are reported,
+not downloaded. The model directory may be read-only.
+
+The `embedded` provider ignores external endpoint, model, key and dimensions
+settings. The existing Ollama-compatible default and lexical-only `none` remain
+available. Changing providers may require a forced rebuild of the derived index;
+never reuse vectors from a different embedding model. See [library usage](docs/library.md).
 
 ### 2. Connect your client
 
@@ -182,7 +215,7 @@ Return the Markdown image reference.
 | Navigation | File listing, image listing, and heading outlines |
 | Transport | MCP over stdio |
 | Clients | Claude Code, Codex, ChatGPT via OpenAI Secure MCP Tunnel |
-| Default embeddings | Local Ollama-compatible endpoint; use `embedding.provider: none` for offline FTS5-only mode |
+| Default embeddings | Local Ollama-compatible endpoint; use `embedded` for local CPU E5-small or `none` for FTS5-only mode |
 
 The MCP server exposes eighteen tools. MCP reindexing is asynchronous: `kb_reindex` starts or joins the single active reindex and returns immediately, while `kb_status.indexing` reports progress and the last outcome. The CLI `--reindex` command remains synchronous and exits only after indexing finishes.
 

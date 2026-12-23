@@ -1,4 +1,5 @@
 using DimonSmart.LocalVectorSearchMcp.Core.Links;
+using DimonSmart.LocalVectorSearch.Embeddings;
 using DimonSmart.LocalVectorSearchMcp.Infrastructure.Links;
 using DimonSmart.LocalVectorSearchMcp.Core.Configuration;
 using DimonSmart.LocalVectorSearchMcp.Core.Embeddings;
@@ -25,7 +26,8 @@ public static class SearchServiceRegistration
     public static IServiceCollection AddLocalVectorSearch(
         this IServiceCollection services,
         LocalVectorSearchMcpConfig config,
-        IEmbeddingProvider? embeddingProvider = null)
+        IEmbeddingProvider? embeddingProvider = null,
+        IProgress<EmbeddedModelDownloadProgress>? modelDownloadProgress = null)
     {
         if (config.Embedding.Provider == "custom" && embeddingProvider is null)
             throw new ArgumentException("Custom embeddings require a provider.", nameof(embeddingProvider));
@@ -82,6 +84,12 @@ public static class SearchServiceRegistration
         if (embeddingProvider is not null)
         {
             services.AddSingleton(embeddingProvider);
+        }
+        else if (config.Embedding.Provider == "embedded")
+        {
+            services.AddSingleton<IEmbeddingProvider>(_ => new EmbeddedEmbeddingProvider(
+                cacheDirectory: config.Embedding.ModelDirectory, progress: modelDownloadProgress,
+                allowDownload: config.Embedding.AllowModelDownload));
         }
         else if (config.Embedding.Enabled)
         {

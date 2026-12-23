@@ -5,11 +5,13 @@ internal sealed record MaintenanceCommandOptions(
     bool Status,
     bool Force)
 {
-    public bool IsMaintenanceCommand => Reindex || Status;
+    public bool PrepareModel { get; init; }
+    public bool IsMaintenanceCommand => Reindex || Status || PrepareModel;
 
     public static MaintenanceCommandOptions Parse(string[] args)
-        => new(
+        => new MaintenanceCommandOptions(
             Reindex: args.Contains("--reindex", StringComparer.Ordinal),
             Status: args.Contains("--status", StringComparer.Ordinal),
-            Force: args.Contains("--force", StringComparer.Ordinal));
+            Force: args.Contains("--force", StringComparer.Ordinal))
+        { PrepareModel = args.Contains("--prepare-model", StringComparer.Ordinal) };
 }

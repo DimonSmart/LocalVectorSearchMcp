@@ -67,9 +67,7 @@ public sealed class KnowledgeSearchService(
         {
             try
             {
-                var embedding = (await embeddingProvider.EmbedBatchAsync(
-                    [request.Query],
-                    cancellationToken)).Single();
+                var embedding = await embeddingProvider.EmbedQueryAsync(request.Query, cancellationToken);
                 semantic.AddRange(await vectorSearch.SearchAsync(
                     embedding,
                     config.Search.SemanticCandidatePoolSize,

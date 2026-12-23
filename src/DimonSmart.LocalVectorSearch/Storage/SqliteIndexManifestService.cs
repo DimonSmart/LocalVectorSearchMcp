@@ -12,7 +12,7 @@ public sealed class SqliteIndexManifestService(
     LocalVectorSearchMcpConfig config,
     SqliteSchemaInitializer schemaInitializer) : IIndexManifestService
 {
-    private int EffectiveEmbeddingDimensions => config.Embedding.Dimensions ?? 1024;
+    private int EffectiveEmbeddingDimensions => config.Embedding.EffectiveDimensions;
 
     public async Task<bool> HasManifestAsync(CancellationToken cancellationToken)
     {
@@ -92,7 +92,7 @@ public sealed class SqliteIndexManifestService(
         if (config.Embedding.Enabled)
         {
             entries["embedding_text_builder_version"] = EmbeddingTextBuilder.Version;
-            entries["embedding_model"] = config.Embedding.Model;
+            entries["embedding_model"] = config.Embedding.EffectiveModel;
             entries["embedding_dimensions"] = EffectiveEmbeddingDimensions.ToString(CultureInfo.InvariantCulture);
         }
 

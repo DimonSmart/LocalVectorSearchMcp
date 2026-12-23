@@ -120,7 +120,9 @@ public static class LocalVectorSearchConfigLoader
             {
                 Provider = options.EmbeddingProvider ?? config.Embedding.Provider,
                 Endpoint = options.EmbeddingEndpoint ?? config.Embedding.Endpoint,
-                Model = options.EmbeddingModel ?? config.Embedding.Model
+                Model = options.EmbeddingModel ?? config.Embedding.Model,
+                AllowModelDownload = options.AllowModelDownload ?? config.Embedding.AllowModelDownload,
+                ModelDirectory = options.ModelDirectory ?? config.Embedding.ModelDirectory
             },
             KnowledgeBase = config.KnowledgeBase with
             {
@@ -151,6 +153,11 @@ public static class LocalVectorSearchConfigLoader
             {
                 Path = ToAbsolute(DefaultStoragePath(config.Storage.Path, projectRoot),
                     options.StoragePath is null ? yamlBaseDirectory : projectRoot)
+            },
+            Embedding = config.Embedding with
+            {
+                ModelDirectory = string.IsNullOrWhiteSpace(config.Embedding.ModelDirectory) ? null :
+                    ToAbsolute(config.Embedding.ModelDirectory, options.ModelDirectory is null ? yamlBaseDirectory : projectRoot)
             },
             KnowledgeBase = config.KnowledgeBase with
             {

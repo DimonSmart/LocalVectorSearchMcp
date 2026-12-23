@@ -17,7 +17,7 @@ public sealed class SqliteIndexStatusReader(
     IIndexManifestService? manifestService = null,
     ILinkGraphService? linkGraph = null) : IIndexStatusReader
 {
-    private int EffectiveEmbeddingDimensions => config.Embedding.Dimensions ?? 1024;
+    private int EffectiveEmbeddingDimensions => config.Embedding.EffectiveDimensions;
 
     public async Task<StatusResponse> GetStatusAsync(CancellationToken cancellationToken)
     {
@@ -35,7 +35,7 @@ public sealed class SqliteIndexStatusReader(
             SqliteSchema.Version,
             MarkdownChunker.Version,
             EmbeddingTextBuilder.Version,
-            config.Embedding.Enabled ? config.Embedding.Model : "none",
+            config.Embedding.Enabled ? config.Embedding.EffectiveModel : "none",
             config.Embedding.Enabled ? EffectiveEmbeddingDimensions : null,
             project,
             synchronization with { LastError = SafeSynchronizationError(synchronization.LastError) },

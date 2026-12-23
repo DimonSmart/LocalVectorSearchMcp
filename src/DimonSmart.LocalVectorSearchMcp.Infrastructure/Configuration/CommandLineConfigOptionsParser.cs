@@ -8,6 +8,7 @@ internal static class CommandLineConfigOptionsParser
     {
         "--reindex",
         "--status",
+        "--prepare-model",
         "--force"
     };
 
@@ -22,6 +23,8 @@ internal static class CommandLineConfigOptionsParser
         string? storagePath = null;
         string? embeddingEndpoint = null;
         string? embeddingModel = null;
+        bool? allowModelDownload = null;
+        string? modelDirectory = null;
         var include = new List<string>();
         var exclude = new List<string>();
 
@@ -56,6 +59,15 @@ internal static class CommandLineConfigOptionsParser
                     break;
                 case "--embedding-endpoint":
                     embeddingEndpoint = ReadValue(args, ref i, arg);
+                    break;
+                case "--allow-model-download":
+                    allowModelDownload = true;
+                    break;
+                case "--no-model-download":
+                    allowModelDownload = false;
+                    break;
+                case "--model-directory":
+                    modelDirectory = ReadValue(args, ref i, arg);
                     break;
                 case "--embedding-model":
                     embeddingModel = ReadValue(args, ref i, arg);
@@ -92,6 +104,8 @@ internal static class CommandLineConfigOptionsParser
             StoragePath = storagePath,
             EmbeddingEndpoint = embeddingEndpoint,
             EmbeddingModel = embeddingModel,
+            AllowModelDownload = allowModelDownload,
+            ModelDirectory = modelDirectory,
             Include = include,
             Exclude = exclude
         };

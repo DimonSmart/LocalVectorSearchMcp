@@ -1,4 +1,5 @@
 using DimonSmart.LocalVectorSearch;
+using DimonSmart.LocalVectorSearch.Embeddings;
 using DimonSmart.LocalVectorSearchMcp.Core.Configuration;
 using DimonSmart.LocalVectorSearchMcp.Core.Reindexing;
 using DimonSmart.LocalVectorSearchMcp.Core.Workspaces;
@@ -15,7 +16,8 @@ public static class ServiceRegistration
         this IServiceCollection services,
         LocalVectorSearchMcpConfig config)
     {
-        services.AddLocalVectorSearch(config);
+        services.AddLocalVectorSearch(config, modelDownloadProgress: new Progress<EmbeddedModelDownloadProgress>(p =>
+            Console.Error.WriteLine($"Downloading {p.FileName}: {p.BytesReceived * 100 / p.TotalBytes}%")));
         services.AddSingleton<ReindexCoordinator>();
         services.AddSingleton<IReindexCoordinator>(
             sp => sp.GetRequiredService<ReindexCoordinator>());
