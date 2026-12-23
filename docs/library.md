@@ -46,3 +46,20 @@ For RAG context, call `RetrieveAsync` with the same request instead of
 `SearchAsync`. Each result includes the complete indexed chunk in
 `Content` plus its search metadata in `Match`; the MCP tool continues
 returning the existing compact snippets and read hints.
+
+## Publishing
+
+The existing version-tag release workflow publishes the Core contracts
+package, the search library, and the MCP .NET tool at the same version.
+Run `publish-next-version.bat` from a clean checkout to create the next
+release tag. The release verifies a standalone consumer before uploading
+and checks that all three versions appear on nuget.org.
+
+The existing NuGet Trusted Publishing policy for the `DimonSmart` account
+must authorize repository `DimonSmart/LocalVectorSearchMcp`, workflow
+`release.yml`. If the policy restricts package IDs or publishing scopes,
+include `DimonSmart.LocalVectorSearch` and
+`DimonSmart.LocalVectorSearch.Core` and authorize creating new packages
+as well as publishing new versions. The existing MCP package must remain
+authorized. See [NuGet Trusted Publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing).
+No persistent API key is needed.
