@@ -5,7 +5,9 @@ using DimonSmart.LocalVectorSearchMcp.Core.Exceptions;
 using DimonSmart.LocalVectorSearchMcp.Core.Reindexing;
 using DimonSmart.LocalVectorSearchMcp.Core.Search;
 using DimonSmart.LocalVectorSearchMcp.Infrastructure.Configuration;
+using DimonSmart.LocalVectorSearchMcp.Infrastructure.Storage;
 using DimonSmart.LocalVectorSearchMcp.IntegrationTests.Helpers;
+using Microsoft.Data.Sqlite;
 
 namespace DimonSmart.LocalVectorSearchMcp.IntegrationTests;
 
@@ -138,9 +140,11 @@ public sealed class EmbeddedEmbeddingProviderTests
         var indexing = await kb.ReindexAsync(new ReindexRequest(ReindexScope.Changed, false), cancellationToken);
         Assert.Equal(2, indexing.IndexedFiles);
         Assert.Null(indexing.Warning);
+        await AssertStoredVectorsAsync(Path.Combine(root.Path, "index.db"), indexing.ChunksIndexed, 384, cancellationToken);
         var results = await kb.SearchAsync(new SearchRequest("Как настроить резервное копирование базы данных?", SearchMode.Semantic, 2), cancellationToken);
         Assert.Null(results.Warning);
         Assert.Equal("backup.md", results.Results[0].Path);
+        Assert.All(results.Results, result => Assert.Equal(SearchMode.Semantic, result.SearchMode));
     }
 
     [Fact(Skip = "Requires the explicitly prepared BGE-M3 cache.", SkipUnless = nameof(BgeCached))]
@@ -166,15 +170,43 @@ public sealed class EmbeddedEmbeddingProviderTests
             var indexing = await kb.ReindexAsync(new ReindexRequest(ReindexScope.Changed, false), cancellationToken);
             Assert.Equal(2, indexing.IndexedFiles);
             Assert.Null(indexing.Warning);
+            await AssertStoredVectorsAsync(indexPath, indexing.ChunksIndexed, 1024, cancellationToken);
             var results = await kb.SearchAsync(new SearchRequest("Как настроить резервное копирование базы данных?", SearchMode.Semantic, 2), cancellationToken);
             Assert.Null(results.Warning);
             Assert.Equal("backup.md", results.Results[0].Path);
+            Assert.All(results.Results, result => Assert.Equal(SearchMode.Semantic, result.SearchMode));
         }
         // A provider with a different model cannot open this vector space as compatible.
         using var e5 = new EmbeddedEmbeddingProvider(allowDownload: false);
         await using var changed = KnowledgeBase.Open(new KnowledgeBaseOptions(root.Path, indexPath) { Embedding = e5.ModelProfile }, e5);
         await Assert.ThrowsAsync<IndexCompatibilityException>(() =>
             changed.SearchAsync(new SearchRequest("backup", SearchMode.Semantic, 2), cancellationToken));
+    }
+
+    private static async Task AssertStoredVectorsAsync(string indexPath, int expectedChunks, int dimensions, CancellationToken token)
+    {
+        Assert.True(expectedChunks >= 2);
+        await using var db = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = indexPath }.ToString());
+        await db.OpenAsync(token);
+        SqliteVectorExtensionLoader.Load(db);
+        await using var command = db.CreateCommand();
+        command.CommandText = "select embedding from chunk_vectors";
+        await using var reader = await command.ExecuteReaderAsync(token);
+        var vectors = new HashSet<string>();
+        var rows = 0;
+        while (await reader.ReadAsync(token))
+        {
+            var bytes = (byte[])reader.GetValue(0);
+            Assert.Equal(dimensions * sizeof(float), bytes.Length);
+            var values = new float[dimensions];
+            Buffer.BlockCopy(bytes, 0, values, 0, bytes.Length);
+            Assert.All(values, value => Assert.True(float.IsFinite(value)));
+            Assert.InRange(values.Sum(value => value * value), 0.999f, 1.001f);
+            vectors.Add(Convert.ToBase64String(bytes));
+            rows++;
+        }
+        Assert.Equal(expectedChunks, rows);
+        Assert.True(vectors.Count >= 2, "Different documents must not share a constant placeholder vector.");
     }
 
     private sealed class InvalidDownloader : IEmbeddedModelDownloader
