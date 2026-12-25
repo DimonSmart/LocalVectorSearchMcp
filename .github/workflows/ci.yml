@@ -63,6 +63,32 @@ jobs:
       - name: Test
         run: dotnet test DimonSmart.LocalVectorSearchMcp.sln --configuration Release --no-build --verbosity normal
       
+      - name: Cache pinned CPU embedding models
+        if: matrix.os == 'ubuntu-latest'
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/lvs-embedded-models
+          key: lvs-embedded-e5-761b726d-bge-4de13258-v1
+
+      - name: Verify real embedded ONNX indexing and semantic search (CPU)
+        if: matrix.os == 'ubuntu-latest'
+        shell: bash
+        env:
+          LVS_TEST_EMBEDDED_MODEL_CACHE: ${{ runner.temp }}/lvs-embedded-models/e5
+          LVS_TEST_BGE_MODEL_CACHE: ${{ runner.temp }}/lvs-embedded-models/bge
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/lvs-model-preparation"
+          server=src/DimonSmart.LocalVectorSearchMcp.Server/DimonSmart.LocalVectorSearchMcp.Server.csproj
+          dotnet run --no-build --configuration Release --project "$server" -- \
+            --project-root "$RUNNER_TEMP/lvs-model-preparation" --embedding-provider embedded \
+            --embedding-model multilingual-e5-small --model-directory "$LVS_TEST_EMBEDDED_MODEL_CACHE" --prepare-model
+          dotnet run --no-build --configuration Release --project "$server" -- \
+            --project-root "$RUNNER_TEMP/lvs-model-preparation" --embedding-provider embedded \
+            --embedding-model bge-m3 --model-directory "$LVS_TEST_BGE_MODEL_CACHE" --prepare-model
+          dotnet test tests/DimonSmart.LocalVectorSearchMcp.IntegrationTests/DimonSmart.LocalVectorSearchMcp.IntegrationTests.csproj \
+            --configuration Release --no-build --filter "FullyQualifiedName~EmbeddedEmbeddingProviderTests"
+
       - name: Verify standalone library packages
         shell: pwsh
         run: |
